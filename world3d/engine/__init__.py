@@ -45,6 +45,19 @@ from world3d.engine.texproj import (                             # noqa: E402  �
     UvProjection, project_uv, uv_to_world, uv_for_faces, fit_projection,
     Atlas, TexWrap, wrap_uv, density_report, texel_scale,
 )
+from world3d.engine.spectrum import (                            # noqa: E402  纯标准库，无 GL
+    cie_xyz, xyz_to_linear_srgb, spectral_basis, visible_spectrum,
+    absorption_coefficient, thin_film_interference, bragg_snell_peak, cauchy_ior,
+)
+# ⚠️ 这里**只导出常量，不要导出 `spectral_glsl` 函数**：它与子模块
+# `world3d.engine.spectral_glsl` 同名，一旦绑定进包命名空间就会把模块属性
+# 遮蔽成函数，之后 `from world3d.engine import spectral_glsl` 拿到的是函数
+# （全量回归 test_spectrum 实测踩过）。工厂函数请从子模块直接导入：
+#     from world3d.engine.spectral_glsl import spectral_glsl
+# 这与 `volumetrics.noise3_glsl` 不在包公共面里是同一套约定。
+from world3d.engine.spectral_glsl import (                       # noqa: E402  GLSL 片段，无 GL
+    SPECTRAL_GLSL, SPECTRAL_GLSL_FUNCS,
+)
 
 __all__ = [
     '__version__',
@@ -59,4 +72,7 @@ __all__ = [
     'Machine', 'machine_from_keys', 'Bus',
     'UvProjection', 'project_uv', 'uv_to_world', 'uv_for_faces', 'fit_projection',
     'Atlas', 'TexWrap', 'wrap_uv', 'density_report', 'texel_scale',
+    'cie_xyz', 'xyz_to_linear_srgb', 'spectral_basis', 'visible_spectrum',
+    'absorption_coefficient', 'thin_film_interference', 'bragg_snell_peak',
+    'cauchy_ior', 'SPECTRAL_GLSL', 'SPECTRAL_GLSL_FUNCS',
 ]

@@ -3,6 +3,36 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [Unreleased] — 2026-11-14 · 光谱渲染能力上提（**未发版**，VERSION 不变）
+
+### Added
+
+- **`world3d/engine/spectrum.py`** —— 把《晶极 / Crystalward》演示里的
+  「按波长积分的光谱渲染 + 晶体致色」上提为引擎能力（纯标准库，零 GL）：
+  CIE 1931 CMF 的 Wyman 分段高斯拟合 → XYZ→linear sRGB、Beer-Lambert 体色、
+  薄膜干涉 `Δ=2nd·cosθ_t`（含 π 相移方向）、欧泊 Bragg–Snell 变彩峰、
+  Cauchy 正常色散 / Schlick Fresnel / 临界角，以及 8 类矿物致色吸收谱。
+- **`world3d/engine/spectral_glsl.py`** —— 与 CPU 版**同式同常数**的可注入 GLSL
+  片段；`spectral_glsl(prefix)` 给函数加命名空间，沿用 `volumetrics.noise3_glsl(fn)`
+  的既有套路。常量进了 `world3d.engine.__all__` 公共面。
+  - ⚠️ 工厂函数**刻意不进公共面**：它与子模块同名，一旦绑进
+    `engine/__init__.py` 就会把包属性 `world3d.engine.spectral_glsl` 从模块
+    遮蔽成函数，令 `from world3d.engine import spectral_glsl` 拿到函数。
+    这个缺陷是**全量回归抓到的**（单跑 `test_spectrum` 时导出还没加，11/11 假绿）；
+    现已移除同名导出，测试也改成 `import_module('world3d.engine.spectral_glsl')`
+    显式按模块名取，杜绝复发。
+- **`tests/test_spectrum.py`**（11 项，零 GL）—— 钉住 D65 白点矩阵、分段高斯
+  非对称、干涉相长条件与相移方向、倾斜/掠射的**蓝移方向**、Cauchy 在 589nm
+  归一与钻石临界角 24.4°、8 条吸收谱可分、CPU↔GLSL 常数一致。
+  `scripts/run_all_tests.py` 的 `MODULES` **47 → 48**。
+
+### Notes
+
+- 演示本体仍在 `3dworld-demos/examples/crystalward.py`，按该仓惯例保持
+  「剥离时自包含快照」；**能力本体收在本仓**，公式漂移由 `test_spectrum` 报警。
+- 本次只是能力上提，**不发版**：CalVer `2026.10.29.2`、`pyproject.toml` 与
+  PyPI 发行物均不变；后续若要发版，再从这里切版本号。
+
 ## [0.7.2] — 2026-10-29 · 噪声向量化收编 / 去符盘 / 洞穴贪心网格
 
 ### Added

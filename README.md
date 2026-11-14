@@ -100,6 +100,9 @@ world3d/              **唯一的顶层包**（P2-4 收口；发行名 3dworld /
                        v2 追加：生命周期推导 / 别名组 / 跨帧槽位池 / 峰值账本
     particles.py       GPU 实例化粒子系统（2026-10-15 自 particles_gpu 演示上提；
                        逐帧动画 100% 在顶点着色器，CPU 每帧只更新标量）
+    spectrum.py        光谱渲染 / 晶体致色：CIE 1931→sRGB、Beer-Lambert、薄膜干涉、
+                       Bragg–Snell、Cauchy 色散、8 类致色吸收谱（纯标准库，零 GL）
+    spectral_glsl.py   与 CPU 版同式同常数的可注入 GLSL 片段（支持命名空间前缀）
   presentation/        表现层：装配窗口事件 → 逻辑层 → 渲染
     app.py             WorldApp：48s 演出装配（双相机模式 + 夹持混合）
     kkrieger_app.py    KKApp：150s 漫游装配 + 跳帧截图 + 音频同步
@@ -121,7 +124,7 @@ scripts/
                        demo 脚手架已随 demo 迁往 3dworld-demos）
   new_kernel.py        脚手架：生成新玩法内核 + 配置树 + 单测，并登记三张表（--undo 可撤销）
   check_imports.py     全仓可达性门禁：world3d/ 下每个模块都 import 一遍（+ sys.path 不变量）
-  run_all_tests.py     47 个测试模块的聚合 runner（数字由 readme-test-modules 门禁钉住）
+  run_all_tests.py     48 个测试模块的聚合 runner（数字由 readme-test-modules 门禁钉住）
   migrate_p2_4.py      P2-4 的一次性迁移工具（保留以便复查改了什么）
 tests/               逻辑层无窗口单测：python -m tests.run_tests
 docs/                设计文档（渲染验证截图已随 demo 迁往 3dworld-demos）
@@ -158,6 +161,16 @@ docs/                设计文档（渲染验证截图已随 demo 迁往 3dworld
     Perlin 2002 的 12 梯度集 + 五次 fade，`period` 环绕可无缝铺贴；GPU 用 32 位 uint 哈希、
     CPU 用 int64 口径（**结构同式、数值不同**）。首个消费方是体积雾密度调制
     （`u_fog_noise` 默认 0 = 关闭），实体纹理 / 3D 密度场可复用同一片段
+  - **按波长积分的光谱渲染**（`engine/spectrum.py` + `engine/spectral_glsl.py`，
+    2026-11-14 自《晶极 / Crystalward》演示上提）：CIE 1931 CMF 分段高斯拟合 →
+    XYZ→linear sRGB、Beer-Lambert 体色、薄膜干涉 `Δ=2nd·cosθ_t`（含 π 相移方向）、
+    欧泊 Bragg–Snell 变彩、Cauchy 正常色散与临界角、8 类矿物致色吸收谱。
+    CPU 版是**黄金参考**，GLSL 版是**可注入片段**（`prefix` 给函数加命名空间，
+    与 `noise3_glsl(fn)` 同一套路）；两者同式同常数由 `test_spectrum` 钉住。
+    ⚠️ 工厂函数 `spectral_glsl()` **刻意不进包公共面**：它与子模块同名，
+    绑进 `engine/__init__.py` 会把模块属性遮蔽成函数（全量回归实测抓到过）。
+    请从子模块取：`from world3d.engine.spectral_glsl import spectral_glsl`。
+    演示本体按仓惯例保持自包含快照，能力本体留在本仓。
 
 综合演示（把上面全部跑一遍的演示程序）已随 demo 迁往独立仓
 [siwpan/3dworld-demos](https://gitee.com/siwpan/3dworld-demos)（`examples/engine_showcase.py`，
@@ -293,6 +306,7 @@ P2「分层归位」会把它们收进 `world3d.*` 命名空间。
 | 运动模糊（相机重投影） | `engine/motionblur.py` |
 | 帧图驱动渲染 | `engine/framegraph.py` |
 | 可视化导演台（关键帧编排） | `engine/shot.py` `engine/timeline.py` `presentation/timeline_ui.py` |
+| 按波长积分的光谱渲染 / 晶体致色（8 晶习 × 8 机理） | `engine/spectrum.py`（CPU 黄金参考，零 GL）+ `engine/spectral_glsl.py`（可注入 GLSL 片段）；首个消费方 `3dworld-demos/examples/crystalward.py`（演示按仓惯例保持自包含快照） |
 
 演示程序的运行方式、统一命令行（`--smoke/--shot/--bench/--flag`）与踩坑清单见
 独立仓 3dworld-demos 的 `examples/README.md`。
@@ -347,6 +361,7 @@ python -m tests.test_matcache_lite  材质变体键 JSON 确定性 → 产物 de
 python -m tests.test_gltf_lite      glTF 2.0 真实 loader：数据模型/FK/扩展检测/校验 + accessor→numpy 解码/primitive 装配/.glb 二进制加载/skin+animation 提取（11 项，解码核心零 GL）
 python -m tests.test_rid           RID 不透明句柄表：代际失效/槽位复用/跨表拒绝/悬垂句柄可断言/free 幂等（11 项，零 GL）
 python -m tests.test_reflect       反射注册表（一物多用）：一份属性元数据同时驱动序列化 / 编辑器检视 / 脚本绑定 / 范围与枚举校验 + 继承链展开（11 项，零 GL）
+python -m tests.test_spectrum      光谱渲染 / 晶体致色：CIE 拟合 + 干涉相移方向 + 角度蓝移 + Cauchy 归一 + GLSL 同式（11 项，零 GL）
 python -m world3d.cli.frame_plan --all-toggles  帧图门禁：16 种效果组合的计划都必须合法且顺序正确
 python -m world3d.cli.config_boot all   9 个内核 + 13 共同核全部 headless 验收（10 棵树，逐项 OK 标记）
 python scripts\check_imports.py          全仓可达性门禁：world3d/ 下 160 个模块逐个 import

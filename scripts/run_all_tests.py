@@ -110,6 +110,7 @@ MODULES = [
      '反射注册表一物多用：序列化 / 检视 / 脚本绑定 / 校验（ClassDB 思路）'),
     ('tests.test_solidtex', 'ALL_SOLIDTEX_TESTS_PASSED', 'solidtex'),
     ('tests.test_cave3d', 'ALL_CAVE3D_TESTS_PASSED', 'cave3d'),
+    ('tests.test_spectrum', 'ALL_SPECTRUM_TESTS_PASSED', '光谱渲染 / 晶体致色（纯数学 + GLSL 片段）'),
 ]
 
 
