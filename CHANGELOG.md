@@ -3,7 +3,7 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-## [Unreleased] — 2026-11-14 · 光谱渲染能力上提（**未发版**，VERSION 不变）
+## [0.7.3] — 2026-11-14 · 光谱渲染能力上提 / crystalward 反哺
 
 ### Added
 
@@ -30,8 +30,14 @@
 
 - 演示本体仍在 `3dworld-demos/examples/crystalward.py`，按该仓惯例保持
   「剥离时自包含快照」；**能力本体收在本仓**，公式漂移由 `test_spectrum` 报警。
-- 本次只是能力上提，**不发版**：CalVer `2026.10.29.2`、`pyproject.toml` 与
-  PyPI 发行物均不变；后续若要发版，再从这里切版本号。
+- **版本双轨**：库 SemVer `0.7.2 → 0.7.3`（patch：纯新增能力、无破坏性变更）；
+  发行版 CalVer `2026.10.29.2 → 2026.11.14`（tag `v2026.11.14`）。
+- wheel 只多两个纯标准库模块（`engine/spectrum.py`、`engine/spectral_glsl.py`），
+  **不引入新运行依赖**（`numpy` 自 0.7.0 起已是硬依赖）。
+- 发版验收：`python -m build` → `twine check` 双 PASSED → 干净 venv 装 wheel
+  后逐子包 import + `world3d-info` 全绿 → PyPI 双端点与 CDN 直链复核。
+- 演示仓 `3dworld-demos` 的依赖上限于本次发版后抬到 `<0.8`（`>=0.7.3`），
+  与既有「引擎发版跟随」惯例一致。
 
 ## [0.7.2] — 2026-10-29 · 噪声向量化收编 / 去符盘 / 洞穴贪心网格
 
