@@ -18,3 +18,12 @@
 -e .
 
 # 备用路线见 requirements-pyglet1x.txt（cocos2d 兼容：pyglet 1.x 锁版）
+
+# allin-repocheck-r6-fix (2026-11-15)
+edge-tts
+imageio-ffmpeg
+pywin32
+sounddevice
+
+# allin-r6-local-dep (2026-11-15)
+-e ../bloodmusic
