@@ -16,7 +16,7 @@
 抓帧、主循环骨架）在这里有统一、可复用、可单测的实现。
 """
 
-__version__ = '0.1.0'
+__version__ = '0.7.3'  # 与 pyproject.toml [project].version 对齐（2026-11-21 版本漂移修复）
 
 
 def _safe(name, factory):
