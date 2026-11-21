@@ -16,7 +16,10 @@
 抓帧、主循环骨架）在这里有统一、可复用、可单测的实现。
 """
 
-__version__ = '0.7.3'  # 与 pyproject.toml [project].version 对齐（2026-11-21 版本漂移修复）
+# 本值只作「源码直跑、未经安装」时的兜底：已安装时 ``world3d.__init__`` 走
+# ``importlib.metadata.version('3dworld')``，以 pyproject 的 version 为准。
+# 2026-11-21 与 pyproject 对齐（原 0.1.0 是引擎下沉层初建时的值，清单已到 0.7.3）。
+__version__ = '0.7.3'
 
 
 def _safe(name, factory):
