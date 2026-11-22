@@ -196,6 +196,12 @@ class Renderer:
                 prog['uIblIntensity'] = 0.0
                 prog['uPrefilterMaxLod'] = 0.0
             prog['uCamPos'] = Vec3(*camera.position)
+            # 高度雾（2026-11-23）：环境没设就 density=0，着色器整段跳过
+            _env = self.environment
+            prog['uFogDensity'] = float(getattr(_env, 'fog_density', 0.0))
+            prog['uFogFalloff'] = float(getattr(_env, 'fog_falloff', 0.045))
+            prog['uFogColor'] = Vec3(*getattr(_env, 'fog_color', (0.52, 0.56, 0.62)))
+            prog['uFogBase'] = float(getattr(_env, 'fog_base', 0.0))
             self._apply_lights(prog)
             last_material = None
             for d in items:

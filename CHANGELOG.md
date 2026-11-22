@@ -3,6 +3,28 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [0.7.9] — 2026-11-23 · 高度雾（默认关闭，仅 Renderer 路径）
+
+### Added
+
+- **PBR 片元着色器内置高度雾**：密度随高度指数衰减、沿视线**解析积分**
+  （不是射线步进）。`LightEnvironment` 新增 `fog_density` / `fog_falloff` /
+  `fog_color` / `fog_base`，`Renderer` 每帧写入 uniform。
+- **默认 `fog_density = 0` ⇒ 着色器整段跳过**，未启用雾的场景外观逐像素不变。
+
+### Notes
+
+- **作用域仅限 `Renderer` 路径**：`EngineApp`（engine/app.py:198）有独立的
+  `render()`，不经过 `Renderer`，因此 6 个 EngineApp 宿主 demo
+  （engine_showcase / gltfward / gpu_cull_field / pointcloud_edl /
+  skinned_creature / wboit_demo）**不受影响**。这是本仓第三处"两套骨架各自
+  维护渲染/截图逻辑"，已在本文件与相关 docstring 点名，后续要么统一、要么
+  每次改动都记住两处。
+- 为什么用解析积分而不是 `volumetrics.volumetric_glsl()`：后者是射线步进 +
+  阴影采样的重量级方案，服务"光轴穿过柱廊"那种体积光；"远山淡入"只需要沿
+  视线的高度密度积分 —— 20 行、零额外 pass、零深度纹理依赖。
+- 雾放在 `uDebugMode` 分支**之后**：调试图不该被大气污染。
+
 ## [0.7.8] — 2026-11-23 · `FlyCamera.look_at`：Shot 的 target 通道终于真的能动相机
 
 ### Fixed

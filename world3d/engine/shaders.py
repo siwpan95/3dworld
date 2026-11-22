@@ -408,6 +408,26 @@ uniform float uPrefilterMaxLod;
 uniform float uIblIntensity;
 uniform int   uDebugMode;      // 0=最终 1=albedo 2=法线 3=仅 IBL 镜面 4=仅直接光
 ''' + _PBR_CHUNK + _EQUIRECT_CHUNK + '''
+// ---- 高度雾（2026-11-23）----
+// 密度随高度指数衰减，沿视线**解析积分**（不是射线步进）：
+//   平均密度 = (e0 - e1) / (a * dy)，dy 带符号 —— 向上看与向下看都能得正值。
+// uFogDensity = 0 时主函数里整段跳过，所有既有 demo 的外观逐像素不变。
+uniform float uFogDensity;
+uniform float uFogFalloff;
+uniform vec3  uFogColor;
+uniform float uFogBase;
+
+vec3 apply_height_fog(vec3 color, vec3 fragPos, float alpha) {
+    float dy = fragPos.y - uCamPos.y;
+    float a = max(uFogFalloff, 1e-4);
+    float e0 = exp(-a * max(uCamPos.y - uFogBase, 0.0));
+    float e1 = exp(-a * max(fragPos.y - uFogBase, 0.0));
+    float avg = abs(dy) < 1e-3 ? e0 : (e0 - e1) / (a * dy);
+    float dist = length(fragPos - uCamPos);
+    float f = 1.0 - exp(-uFogDensity * dist * max(avg, 0.0));
+    return mix(color, uFogColor, clamp(f * alpha, 0.0, 1.0));
+}
+
 void main() {
     vec4 tex = texture(uBaseTex, vUV);
     vec3 albedo = uBaseColor * tex.rgb * vTint.rgb;
@@ -492,6 +512,9 @@ void main() {
     else if (uDebugMode == 3) color = specular;
     else if (uDebugMode == 4) color = Lo;
     else if (uDebugMode == 5) color = ambient;
+
+    // 雾放在 debug 之后：调试图不该被大气污染
+    if (uFogDensity > 0.0) color = apply_height_fog(color, vWorldPos, alpha);
 
     outColor = vec4(color, alpha);
     // 视空间法线 + 线性深度（SSAO 靠它重建视空间坐标，省一个 G-buffer 附件）

@@ -32,6 +32,8 @@ class LightEnvironment:
                  sun_intensity=1.0, sky_zenith=(0.24, 0.44, 0.78),
                  sky_horizon=(0.62, 0.76, 0.90), sky_ground=(0.16, 0.15, 0.14),
                  ibl_intensity=1.0, sky_intensity=1.0,
+                 fog_density=0.0, fog_falloff=0.045,
+                 fog_color=(0.52, 0.56, 0.62),
                  env_size=(512, 256), prefilter_levels=6, quad=None):
         self.sun_dir = tuple(sun_dir)
         self.sun_color = tuple(sun_color)
@@ -41,6 +43,10 @@ class LightEnvironment:
         self.sky_ground = tuple(sky_ground)
         self.ibl_intensity = float(ibl_intensity)
         self.sky_intensity = float(sky_intensity)
+        # 高度雾（2026-11-23）：density=0 时着色器整段跳过，既有 demo 外观不变
+        self.fog_density = float(fog_density)
+        self.fog_falloff = float(fog_falloff)
+        self.fog_color = tuple(fog_color)
         self.env_size = tuple(env_size)
         self.prefilter_levels = int(prefilter_levels)
         self.quad = quad or FullscreenQuad()
