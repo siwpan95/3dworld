@@ -108,6 +108,7 @@ world3d/              **唯一的顶层包**（P2-4 收口；发行名 3dworld /
     kkrieger_app.py    KKApp：150s 漫游装配 + 跳帧截图 + 音频同步
     hud.py             幕字幕（淡入/停留/淡出）+ 状态行
     timeline_ui.py     底部时间轴面板（播放/循环/拖动/幕标记）
+    film.py            声明式成片剪辑 film.html（录制计划→顺序轨道 + overrides，零 GL）
   games/               玩法内核层：games/<名>/kernel.py，9 个 Cordis 内核
   host/                宿主层：tree.py（配置树挂载/就绪等待）· registry.py（服务短名表）
                        pipeline.py（场景校验流水线：checker→loader→reporter）
@@ -124,7 +125,7 @@ scripts/
                        demo 脚手架已随 demo 迁往 3dworld-demos）
   new_kernel.py        脚手架：生成新玩法内核 + 配置树 + 单测，并登记三张表（--undo 可撤销）
   check_imports.py     全仓可达性门禁：world3d/ 下每个模块都 import 一遍（+ sys.path 不变量）
-  run_all_tests.py     50 个测试模块的聚合 runner（数字由 readme-test-modules 门禁钉住）
+  run_all_tests.py     51 个测试模块的聚合 runner（数字由 readme-test-modules 门禁钉住）
   migrate_p2_4.py      P2-4 的一次性迁移工具（保留以便复查改了什么）
 tests/               逻辑层无窗口单测：python -m tests.run_tests
 docs/                设计文档（渲染验证截图已随 demo 迁往 3dworld-demos）
@@ -364,6 +365,7 @@ python -m tests.test_reflect       反射注册表（一物多用）：一份属
 python -m tests.test_spectrum      光谱渲染 / 晶体致色：CIE 拟合 + 干涉相移方向 + 角度蓝移 + Cauchy 归一 + GLSL 同式（11 项，零 GL）
 python -m tests.test_sdf2d         2D SDF 造型/光照 kit：胶囊退化段 + smin 深度 -k/4 + 螺线带最近圈/增长率 + 边缘带方向 + 逆光双条件 + CPU↔GLSL 同式（6 项，零 GL）
 python -m tests.test_texture       贴图管线：sRGB 精确式/往返 + 颜色空间分槽 + ORM↔MaskMap 往返 + 法线翻G/Z重建/scale + BCn·ASTC·mip 账务 + 纹素密度/padding/拉伸（6 项，零 GL）
+python -m tests.test_film          声明式成片剪辑 film.html：计划顺序→累计 at + 逐字节确定性 + overrides 套回 + 重叠/悬空拦截（8 项，零 GL）
 python -m world3d.cli.frame_plan --all-toggles  帧图门禁：16 种效果组合的计划都必须合法且顺序正确
 python -m world3d.cli.config_boot all   9 个内核 + 13 共同核全部 headless 验收（10 棵树，逐项 OK 标记）
 python scripts\check_imports.py          全仓可达性门禁：world3d/ 下 160 个模块逐个 import

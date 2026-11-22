@@ -113,6 +113,7 @@ MODULES = [
     ('tests.test_spectrum', 'ALL_SPECTRUM_TESTS_PASSED', '光谱渲染 / 晶体致色（纯数学 + GLSL 片段）'),
     ('tests.test_sdf2d', 'ALL_SDF2D_TESTS_PASSED', '2D SDF 造型/光照 kit（纯数学 + GLSL 片段）'),
     ('tests.test_texture', 'ALL_TEXTURE_TESTS_PASSED', '贴图管线（颜色空间/通道打包/法线/账务）'),
+    ('tests.test_film', 'ALL_FILM_TESTS_PASSED', '声明式成片剪辑 film.html（顺序/确定性/overrides）'),
 ]
 
 

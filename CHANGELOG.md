@@ -3,6 +3,28 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [0.7.6] — 2026-11-22 · 声明式成片剪辑 film.html（反哺 OpenFilm 协议思路）
+
+### Added
+
+- **`world3d/presentation/film.py`** —— 纯数据、零 GL 的成片编排层：
+  - `Clip` / `Film`：轨道内剪辑按 `at` 排序，重叠与重复 id 响亮报错；
+  - `film_from_plan(plan, stage=...)`：把 `record_all.py` 风格的
+    `[(名字, 文件, 时长)]` 计划变成累计 `at` 的顺序轨道，中文名稳定退化为编号 id；
+  - `Film.to_html(overrides)`：输出逐字节确定的 `film.html`（无时间戳、无绝对路径）；
+  - `load_overrides` / `write_film`：人工修改写在 `overrides.json`，按 `id` 套回，
+    悬空 id 报错——agent 重写剪辑不覆盖人的微调；
+  - `world3d.presentation` 公共面导出上述五个符号。
+- **`tests/test_film.py`**（8 项，零 GL）—— 累计 `at`、逐字节确定性、overrides
+  定向套用/HTML 转义、悬空 id、重叠/重复 id、非法 kind、格式校验、写文件往返。
+  `scripts/run_all_tests.py` 的 `MODULES` **50 → 51**。
+
+### Notes
+
+- 借鉴 OpenFilm Protocol 0.1 的两条约定（剪辑写在 `film.html`、人工修改写在
+  `overrides`），未复制其代码；帧与音频仍由本引擎的确定性录制产生。
+- 演示仓 `3dworld-demos` 本次只需同步引擎版本引用，不改演示代码。
+
 ## [0.7.5] — 2026-11-22 · 贴图管线补强 / texward 落地
 
 ### Added
