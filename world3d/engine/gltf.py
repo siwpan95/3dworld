@@ -236,7 +236,11 @@ class GLTF:
         return md
 
     def material(self, index):
-        """材质索引 -> :class:`~engine.material.Material`（贴图槽留空）。"""
+        """材质索引 -> :class:`~engine.material.Material`（贴图槽留空）。
+
+        需要**带贴图**的材质请用 ``texture.material_from_gltf``（那一步会
+        上传 GL 纹理，本模块保持"纯 Python 不碰 GL"的不变量）。
+        """
         if index is None or not (0 <= index < len(self.json.get('materials', []))):
             return Material(name='default')
         m = self.json['materials'][index]
@@ -253,6 +257,64 @@ class GLTF:
             alpha_mode=m.get('alphaMode', 'OPAQUE'),
             alpha_cutoff=float(m.get('alphaCutoff', 0.5)),
             double_sided=bool(m.get('doubleSided', False)))
+
+    # ------------------------------------------------------- 贴图（纯数据） --
+    def texture_source(self, index):
+        """``textures[i]`` -> (image_index, sampler_dict)。越界/缺 source 抛错。
+
+        纯数据解析：不加载像素、不上传 GL（上传在 ``engine.texture``）。
+        """
+        texs = self.json.get('textures', [])
+        if not (0 <= index < len(texs)):
+            raise GLTFError(f'texture {index} 越界（共 {len(texs)} 张）')
+        t = texs[index]
+        src = t.get('source')
+        if src is None:
+            # 规范允许扩展提供的图源（如 KHR_texture_basisu）；这里只认 core
+            raise GLTFError(f'texture {index} 没有 core source（扩展贴图未支持）')
+        sam = {}
+        si = t.get('sampler')
+        if si is not None and 0 <= si < len(self.json.get('samplers', [])):
+            sam = self.json['samplers'][si]
+        return int(src), sam
+
+    def image_mime(self, index):
+        """``images[i]`` 的 MIME；缺省按扩展名/默认 PNG 推断。"""
+        imgs = self.json.get('images', [])
+        if not (0 <= index < len(imgs)):
+            raise GLTFError(f'image {index} 越界（共 {len(imgs)} 张）')
+        img = imgs[index]
+        mime = img.get('mimeType')
+        if mime:
+            return mime
+        uri = img.get('uri', '')
+        if uri.lower().endswith(('.jpg', '.jpeg')):
+            return 'image/jpeg'
+        return 'image/png'
+
+    def image_bytes(self, index):
+        """``images[i]`` 的原始字节：bufferView（GLB 内嵌）/ data URI / 外部文件。"""
+        imgs = self.json.get('images', [])
+        if not (0 <= index < len(imgs)):
+            raise GLTFError(f'image {index} 越界（共 {len(imgs)} 张）')
+        img = imgs[index]
+        if 'bufferView' in img:
+            view = self.json['bufferViews'][img['bufferView']]
+            buf = self.buffers[view['buffer']]
+            off = view.get('byteOffset', 0)
+            ln = view.get('byteLength', len(buf) - off)
+            if off < 0 or off + ln > len(buf):
+                raise GLTFError(f'image {index} 的 bufferView 越界')
+            return bytes(buf[off:off + ln])
+        uri = img.get('uri', '')
+        if uri.startswith('data:'):
+            _, _, payload = uri.partition(',')
+            return base64.b64decode(payload)
+        if not uri:
+            raise GLTFError(f'image {index} 既无 bufferView 也无 uri')
+        path = os.path.join(self.base_dir or '', uri)
+        with open(path, 'rb') as f:
+            return f.read()
 
     def meshes(self):
         """返回 [(mesh_name, [(MeshData, material_index), ...]), ...]。"""

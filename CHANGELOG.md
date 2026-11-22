@@ -3,6 +3,56 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [0.7.5] — 2026-11-22 · 贴图管线补强 / texward 落地
+
+### Added
+
+- **`world3d/engine/texture.py`** —— 外部贴图的"正确落地"与跨引擎口径：
+  - 颜色空间：`role_is_srgb()`（base/emissive → `GL_SRGB8_ALPHA8`，
+    normal/MR/occlusion → `GL_RGBA8`）、`srgb_to_linear/linear_to_srgb`
+    （精确分段式，非 2.2 近似）；
+  - 通道打包：`unpack_packed` / `convert_packed` 三种排布互转
+    （glTF MR / UE ORM / Unity Mask Map）；`PACK_LAYOUTS` 可查；
+  - 法线约定：`flip_green`（DX↔GL，翻两次=原图）、
+    `renormalize_normal(scale)`（先缩放 XY 再归一化，glTF normalTexture.scale 语义）、
+    `reconstruct_normal_z`（BC5 双通道的 CPU 等价）；
+  - 账务：`mip_levels` / `mip_chain_factor`（4/3）/ `bc_bytes`（BC1·BC4=8 B，
+    BC3·BC5·BC6H·BC7=16 B）/ `astc_bytes`（恒 16 B/块）/ `estimate_bytes` /
+    `texel_density` / `padding_px`（2×ceil(Res/256)）/ `stretch_ratio`；
+  - GL 上传：`upload` / `from_pixels` / `from_image_file` / `from_image_bytes` /
+    `from_gltf_texture` / `material_from_gltf`——按 role 选内部格式、mip 链、
+    wrap、各向异性（可选），并保存/恢复激活纹理单元（沿用 proctex 的实测坑）。
+- **`GLTF.texture_source` / `image_mime` / `image_bytes`**（纯 Python，不碰 GL）——
+  `textures[]/images[]/samplers[]` 解析：bufferView 内嵌图（GLB）/ data URI /
+  外部文件三路；保持"加载器纯数据"的不变量。
+- **`Material.normal_scale` / `occlusion_strength`** —— glTF 的两个规范标量，
+  进 `uNormalScale` / `uOcclusionStrength`；`clone()` 改为关键字传参
+  （位置写法在参数表增长后会静默错位）。
+- **`tests/test_texture.py`**（6 项，零 GL）—— sRGB 精确式与往返、颜色空间分槽、
+  ORM↔MaskMap 往返无损、翻 G 两次回原 + scale 顺序 + Z 重建、BCn/ASTC/mip 账务、
+  纹素密度/padding/拉伸比。`scripts/run_all_tests.py` 的 `MODULES` **49 → 50**。
+
+### Changed
+
+- **PBR AO 分级**：`ambient = (kD·diffuse + specular) * ao` 改为
+  `kD·diffuse*ao + specular*mix(1,ao,0.4)`——AO 只衰减间接光，镜面按
+  Filament/Lagarde 简化口径弱化，避免缝隙高光死黑。
+- **法线采样**：`t.xy *= uNormalScale` 后再 `normalize`（规范顺序）。
+
+### Fixed
+
+- 无贴图资产在 `material_from_gltf` 路径下 metallicFactor=1 会渲染成白镜面的
+  隐患——演示侧恢复"无贴图则钳金属度、抬粗糙度"的旧口径（引擎不擅自改资产值）。
+
+### Notes
+
+- 手册对照、已落地/明确不做/残余风险三张清单见 `docs/贴图管线_手册对照与落地.md`。
+  已知残余：TBN 无切线手性 w（镜像 UV 岛凹凸会反）；`from_gltf_texture` 缓存键
+  用 id(gltf)（长期应改文件路径+下标）；proctex 贴图**保持非 sRGB 上传**
+  （程序纹理按线性调过，改 sRGB 会让现有 12 套图案整体变暗）。
+- 演示：`examples/texward.py`（三球三条落地路径 + AO 分级 + 账务 HUD）、
+  `gltfward.py` 升级为带贴图材质（Khronos Fox 的 baseColorTexture 首次真正显示）。
+
 ## [0.7.4] — 2026-11-22 · 2D SDF 造型/光照 kit 上提 / posterward 反哺
 
 ### Added

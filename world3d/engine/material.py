@@ -42,7 +42,7 @@ class Material:
     __slots__ = ('name', 'base_color', 'metallic', 'roughness', 'emissive',
                  'base_tex', 'mr_tex', 'normal_tex', 'occlusion_tex',
                  'emissive_tex', 'alpha', 'alpha_mode', 'alpha_cutoff',
-                 'double_sided')
+                 'double_sided', 'normal_scale', 'occlusion_strength')
 
     ALPHA_MODES = ('OPAQUE', 'MASK', 'BLEND')
 
@@ -50,7 +50,8 @@ class Material:
                  metallic=0.0, roughness=0.5, emissive=(0.0, 0.0, 0.0),
                  base_tex=None, mr_tex=None, normal_tex=None,
                  occlusion_tex=None, emissive_tex=None, alpha=1.0,
-                 alpha_mode='OPAQUE', alpha_cutoff=0.5, double_sided=False):
+                 alpha_mode='OPAQUE', alpha_cutoff=0.5, double_sided=False,
+                 normal_scale=1.0, occlusion_strength=1.0):
         self.name = name
         self.base_color = tuple(base_color)
         self.metallic = float(metallic)
@@ -66,6 +67,11 @@ class Material:
         self.alpha_mode = alpha_mode
         self.alpha_cutoff = float(alpha_cutoff)
         self.double_sided = double_sided
+        # glTF 规范的两个标量：normalTexture.scale / occlusionTexture.strength
+        # （法线 XY 缩放已在 texture.upload 烘进像素；这里保留给需要运行时
+        #  调整的调用方，shader 侧再乘一次——两边同时改会双倍生效，注意二选一）
+        self.normal_scale = float(normal_scale)
+        self.occlusion_strength = float(occlusion_strength)
 
     # ---- 绑定 ----
     def apply(self, program, unit_start=0):
@@ -80,6 +86,8 @@ class Material:
         program['uEmissive'] = Vec3(*self.emissive)
         program['uAlpha'] = self.alpha
         program['uUseNormalMap'] = 1 if self.normal_tex is not None else 0
+        program['uNormalScale'] = self.normal_scale
+        program['uOcclusionStrength'] = self.occlusion_strength
 
         from world3d.engine.targets import bind_texture
         u = unit_start
@@ -95,10 +103,20 @@ class Material:
 
     # ---- 其他 ----
     def clone(self, **overrides):
-        m = Material(self.name, self.base_color, self.metallic, self.roughness,
-                     self.emissive, self.base_tex, self.mr_tex, self.normal_tex,
-                     self.occlusion_tex, self.emissive_tex, self.alpha,
-                     self.alpha_mode, self.alpha_cutoff, self.double_sided)
+        """浅克隆（贴图对象共享）+ 关键字覆盖。
+
+        用关键字而不是位置参数：`__init__` 参数表一旦增长，位置写法会静默
+        错位（贴图槽被写成 alpha 之类），关键字版没有这个风险。
+        """
+        m = Material(
+            name=self.name, base_color=self.base_color, metallic=self.metallic,
+            roughness=self.roughness, emissive=self.emissive,
+            base_tex=self.base_tex, mr_tex=self.mr_tex,
+            normal_tex=self.normal_tex, occlusion_tex=self.occlusion_tex,
+            emissive_tex=self.emissive_tex, alpha=self.alpha,
+            alpha_mode=self.alpha_mode, alpha_cutoff=self.alpha_cutoff,
+            double_sided=self.double_sided, normal_scale=self.normal_scale,
+            occlusion_strength=self.occlusion_strength)
         for k, v in overrides.items():
             setattr(m, k, v)
         return m
@@ -115,14 +133,16 @@ class Material:
             'alpha_mode': self.alpha_mode,
             'alpha_cutoff': self.alpha_cutoff,
             'double_sided': self.double_sided,
+            'normal_scale': self.normal_scale,
+            'occlusion_strength': self.occlusion_strength,
         }
 
     @staticmethod
     def from_dict(d):
-        return Material(**{k: v for k, v in d.items()
-                           if k in ('name', 'base_color', 'metallic', 'roughness',
-                                    'emissive', 'alpha', 'alpha_mode',
-                                    'alpha_cutoff', 'double_sided')})
+        keys = ('name', 'base_color', 'metallic', 'roughness', 'emissive',
+                'alpha', 'alpha_mode', 'alpha_cutoff', 'double_sided',
+                'normal_scale', 'occlusion_strength')
+        return Material(**{k: v for k, v in d.items() if k in keys})
 
     def __repr__(self):
         return (f'Material({self.name!r}, metallic={self.metallic:.2f}, '

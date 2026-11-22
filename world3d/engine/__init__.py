@@ -19,7 +19,7 @@
 # 本值只作「源码直跑、未经安装」时的兜底：已安装时 ``world3d.__init__`` 走
 # ``importlib.metadata.version('3dworld')``，以 pyproject 的 version 为准。
 # 2026-11-21 与 pyproject 对齐（原 0.1.0 是引擎下沉层初建时的值，清单已到 0.7.3）。
-__version__ = '0.7.4'
+__version__ = '0.7.5'
 
 
 def _safe(name, factory):
@@ -70,6 +70,12 @@ from world3d.engine.sdf2d import (                               # noqa: E402  �
 from world3d.engine.sdf2d_glsl import (                          # noqa: E402  GLSL 片段，无 GL
     SDF2D_GLSL, SDF2D_GLSL_FUNCS,
 )
+from world3d.engine.texture import (                             # noqa: E402  纯标准库（GL 部分延迟 import）
+    srgb_to_linear, linear_to_srgb, role_is_srgb,
+    unpack_packed, convert_packed, flip_green, renormalize_normal,
+    reconstruct_normal_z, mip_levels, mip_chain_factor, bc_bytes, astc_bytes,
+    estimate_bytes, texel_density, padding_px, stretch_ratio, PACK_LAYOUTS,
+)
 
 __all__ = [
     '__version__',
@@ -89,4 +95,9 @@ __all__ = [
     'cauchy_ior', 'SPECTRAL_GLSL', 'SPECTRAL_GLSL_FUNCS',
     'smin', 'sd_cap2d', 'spiral_band', 'edge_band', 'shade_layer',
     'SDF2D_GLSL', 'SDF2D_GLSL_FUNCS',
+    'srgb_to_linear', 'linear_to_srgb', 'role_is_srgb',
+    'unpack_packed', 'convert_packed', 'flip_green', 'renormalize_normal',
+    'reconstruct_normal_z', 'mip_levels', 'mip_chain_factor', 'bc_bytes',
+    'astc_bytes', 'estimate_bytes', 'texel_density', 'padding_px',
+    'stretch_ratio', 'PACK_LAYOUTS',
 ]

@@ -385,6 +385,8 @@ uniform float uRoughness;
 uniform vec3 uEmissive;
 uniform float uAlpha;
 uniform int  uUseNormalMap;
+uniform float uNormalScale;        // glTF normalTexture.scale（XY 缩放后归一化）
+uniform float uOcclusionStrength;  // glTF occlusionTexture.strength
 uniform sampler2D uBaseTex;
 uniform sampler2D uMRTex;       // glTF：B=金属度  G=粗糙度
 uniform sampler2D uNormalTex;
@@ -413,11 +415,14 @@ void main() {
     vec2 mr = texture(uMRTex, vUV).gb;
     float metallic  = clamp(uMetallic * mr.x, 0.0, 1.0);
     float roughness = clamp(uRoughness * mr.y, 0.045, 1.0);
-    float ao = texture(uOcclusionTex, vUV).r;
+    // glTF：occlusion 只衰减**间接光**；strength 语义 1+s*(occ-1)
+    float ao = mix(1.0, texture(uOcclusionTex, vUV).r, uOcclusionStrength);
 
     vec3 N = normalize(vNormal);
     if (uUseNormalMap == 1) {
-        vec3 t = normalize(texture(uNormalTex, vUV).rgb * 2.0 - 1.0);
+        vec3 t = texture(uNormalTex, vUV).rgb * 2.0 - 1.0;
+        t.xy *= uNormalScale;                 // 规范：先缩放 XY，再归一化
+        t = normalize(t);
         vec3 T = normalize(vTangent - N * dot(N, vTangent));
         vec3 B = cross(N, T);
         N = normalize(mat3(T, B, N) * t);
@@ -471,7 +476,11 @@ void main() {
     vec3 prefiltered = textureLod(uPrefilter, dir_to_uv(R), roughness * uPrefilterMaxLod).rgb;
     vec2 brdf = texture(uBrdfLUT, vec2(NdotV, roughness)).rg;
     vec3 specular = prefiltered * (F * brdf.x + brdf.y);
-    vec3 ambient = (kD * diffuse + specular) * ao * uIblIntensity;
+    // AO 分级：漫反射全量；镜面只衰减一部分（Filament/Lagarde 简化口径，
+    // 手工表「lerp(1, ao, 0.3~0.5)」）。镜面反射来自更远的环境，全量 AO
+    // 会把缝隙里的高光压成死黑——旧版 `(diffuse+specular)*ao` 就犯了这个。
+    vec3 ambient = (kD * diffuse * ao
+                    + specular * mix(1.0, ao, 0.4)) * uIblIntensity;
 
     vec3 color = Lo + ambient + uEmissive * texture(uEmissiveTex, vUV).rgb;
     // vTint.a = glow：自发光叠加（与旧管线 tint/glow 语义对齐）
