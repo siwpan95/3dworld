@@ -3,6 +3,45 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [0.7.4] — 2026-11-22 · 2D SDF 造型/光照 kit 上提 / posterward 反哺
+
+### Added
+
+- **`world3d/engine/sdf2d.py`** —— 把《谪仙 / Posterward》演示里三版迭代
+  收敛的「分层 2D SDF 造型 + 海报光照」上提为引擎能力（纯标准库，零 GL）：
+  2D 胶囊 SDF、多项式 smooth-min、**阿基米德螺线带**（`|r − b·(θ+2πk)|`
+  取最近圈——珠链 smin 近似出不了螺旋感，实测）、贴剪影边缘带
+  （从内侧收紧，`lo/hi` 为负），以及分层着色黄金参考
+  `shade_layer`（主光 + **逆光"朝光 × 近剪影"双条件** + 底光项）。
+- **`world3d/engine/sdf2d_glsl.py`** —— 与 CPU 版**同式同常数**的可注入
+  GLSL 片段；`sdf2d_glsl(prefix)` 命名空间化，沿用 `spectral_glsl(prefix)`
+  套路。⚠️ 工厂函数**不进包公共面**（与子模块同名会遮蔽模块，
+  test_spectrum 实测踩过的坑，本次预防性遵守）。
+- **`tests/test_sdf2d.py`**（6 项，零 GL）—— 钉住胶囊退化段、smin 深度
+  `-k/4`、螺线带最近圈语义与 `d(r)/dθ=b` 增长率、边缘带方向（反转形式
+  会对一切内部点恒为 1——posterward 第五版"绯橙洗成铜色"真凶）、
+  逆光双条件 + 底光项、CPU↔GLSL 常数一致 + 前缀改名干净。
+  `scripts/run_all_tests.py` 的 `MODULES` **48 → 49**。
+
+### Fixed
+
+- **`OrbitCamera.position` 恒为基类默认 `(0, 2, 8)`** —— 眼位由 yaw/pitch/dist
+  现算但从不回写 `position`，而 `Renderer` 有三处从 `camera.position` 取值：
+  `uCamPos`（PBR 高光视点）、天空反投影、透明物排序，**全部静默算错**。
+  改为属性委托 `eye`（保留 setter 仅为兼容基类 `__init__` 的构造期赋值）；
+  `tests/test_engine::test_cameras` 加回归钉。发现路径：posterward 的金饰
+  PBR 高光方向不对，追到相机。⚠️ 兼容性：对 OrbitCamera 赋值 `.position`
+  不再生效（眼位只由 yaw/pitch/dist 决定）——仓内无此用法，外部使用者需注意。
+
+### Notes
+
+- 动机与上限诚实记账见演示仓新增的
+  `docs/posterward_2D海报SDF调研与反哺笔记.md`：SDF 拟人的上限是**风格化
+  剪影**，"超写实厚涂"需图像层合成 / glTF 外部资产通道，另行立项。
+- 调研来源：sylvain69780《Arithmetic spirals and Helix SDF》(2023-03-12)、
+  iquilezles.org/distfunctions、tantaneity painterly（Unity URP）与
+  Trapnest Monet impasto（厚涂灵感，独立简版实现、未复制代码）。
+
 ## [0.7.3] — 2026-11-14 · 光谱渲染能力上提 / crystalward 反哺
 
 ### Added

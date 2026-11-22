@@ -137,6 +137,23 @@ class OrbitCamera(Camera):
             self.target[1] + self.dist * math.sin(pr),
             self.target[2] + self.dist * math.cos(pr) * math.sin(yr))
 
+    @property
+    def position(self):
+        """眼位别名：``tuple(eye)``。
+
+        ⚠️ 基类 ``Camera.position`` 是普通属性——OrbitCamera 构造后若不覆盖，
+        它会**永远是基类默认 (0, 2, 8)**。而 ``Renderer`` 有三处从
+        ``camera.position`` 取值：``uCamPos``（PBR 高光视点）、天空反投影、
+        透明物排序，全部会静默算错。2026-11-22 在 posterward 上实测发现
+        （金饰高光方向不对）后改为属性委托；保留 setter 仅为兼容基类
+        ``__init__`` 的赋值（构造期写入不再生效，眼位只由 yaw/pitch/dist 决定）。
+        """
+        return tuple(self.eye)
+
+    @position.setter
+    def position(self, value):
+        pass
+
     def view_matrix(self):
         return look_at_matrix(self.eye, self.target, self.up)
 

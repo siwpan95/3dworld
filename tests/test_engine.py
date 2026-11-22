@@ -392,6 +392,14 @@ def test_cameras():
     assert oc.dist > 18.0
     m = oc.view_matrix()
     assert len(m) == 16
+    # OrbitCamera.position 必须委托 eye（2026-11-22 修复的回归钉）：
+    # 委托失效时它会退回基类默认 (0,2,8)，Renderer 的 uCamPos / 天空反投影 /
+    # 透明排序三处会静默算错——posterward 的 PBR 高光方向不对就是它。
+    assert tuple(oc.position) == tuple(oc.eye), \
+        f'OrbitCamera.position 未委托 eye: {oc.position} != {oc.eye}'
+    assert tuple(oc.position) != (0.0, 2.0, 8.0) or tuple(oc.eye) == (0.0, 2.0, 8.0)
+    oc.position = (9.0, 9.0, 9.0)        # 赋值不再生效（眼位由 yaw/pitch/dist 决定）
+    assert tuple(oc.position) == tuple(oc.eye), 'OrbitCamera.position 赋值不应改变眼位'
     fc = FlyCamera(position=(0, 1.7, 8), yaw=0.0, pitch=0.0)
     fc.look(100, 0)                      # 右转
     fc.move(forward=1.0)

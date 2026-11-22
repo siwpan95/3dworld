@@ -124,7 +124,7 @@ scripts/
                        demo 脚手架已随 demo 迁往 3dworld-demos）
   new_kernel.py        脚手架：生成新玩法内核 + 配置树 + 单测，并登记三张表（--undo 可撤销）
   check_imports.py     全仓可达性门禁：world3d/ 下每个模块都 import 一遍（+ sys.path 不变量）
-  run_all_tests.py     48 个测试模块的聚合 runner（数字由 readme-test-modules 门禁钉住）
+  run_all_tests.py     49 个测试模块的聚合 runner（数字由 readme-test-modules 门禁钉住）
   migrate_p2_4.py      P2-4 的一次性迁移工具（保留以便复查改了什么）
 tests/               逻辑层无窗口单测：python -m tests.run_tests
 docs/                设计文档（渲染验证截图已随 demo 迁往 3dworld-demos）
@@ -362,6 +362,7 @@ python -m tests.test_gltf_lite      glTF 2.0 真实 loader：数据模型/FK/扩
 python -m tests.test_rid           RID 不透明句柄表：代际失效/槽位复用/跨表拒绝/悬垂句柄可断言/free 幂等（11 项，零 GL）
 python -m tests.test_reflect       反射注册表（一物多用）：一份属性元数据同时驱动序列化 / 编辑器检视 / 脚本绑定 / 范围与枚举校验 + 继承链展开（11 项，零 GL）
 python -m tests.test_spectrum      光谱渲染 / 晶体致色：CIE 拟合 + 干涉相移方向 + 角度蓝移 + Cauchy 归一 + GLSL 同式（11 项，零 GL）
+python -m tests.test_sdf2d         2D SDF 造型/光照 kit：胶囊退化段 + smin 深度 -k/4 + 螺线带最近圈/增长率 + 边缘带方向 + 逆光双条件 + CPU↔GLSL 同式（6 项，零 GL）
 python -m world3d.cli.frame_plan --all-toggles  帧图门禁：16 种效果组合的计划都必须合法且顺序正确
 python -m world3d.cli.config_boot all   9 个内核 + 13 共同核全部 headless 验收（10 棵树，逐项 OK 标记）
 python scripts\check_imports.py          全仓可达性门禁：world3d/ 下 160 个模块逐个 import

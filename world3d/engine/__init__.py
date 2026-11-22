@@ -19,7 +19,7 @@
 # 本值只作「源码直跑、未经安装」时的兜底：已安装时 ``world3d.__init__`` 走
 # ``importlib.metadata.version('3dworld')``，以 pyproject 的 version 为准。
 # 2026-11-21 与 pyproject 对齐（原 0.1.0 是引擎下沉层初建时的值，清单已到 0.7.3）。
-__version__ = '0.7.3'
+__version__ = '0.7.4'
 
 
 def _safe(name, factory):
@@ -61,6 +61,15 @@ from world3d.engine.spectrum import (                            # noqa: E402  �
 from world3d.engine.spectral_glsl import (                       # noqa: E402  GLSL 片段，无 GL
     SPECTRAL_GLSL, SPECTRAL_GLSL_FUNCS,
 )
+from world3d.engine.sdf2d import (                               # noqa: E402  纯标准库，无 GL
+    smin, sd_cap2d, spiral_band, edge_band, shade_layer,
+)
+# ⚠️ 同 spectral_glsl 的遮蔽坑：工厂函数 `sdf2d_glsl` **不进包公共面**
+# （与子模块 world3d.engine.sdf2d_glsl 同名会遮蔽模块）。请从子模块导入：
+#     from world3d.engine.sdf2d_glsl import sdf2d_glsl
+from world3d.engine.sdf2d_glsl import (                          # noqa: E402  GLSL 片段，无 GL
+    SDF2D_GLSL, SDF2D_GLSL_FUNCS,
+)
 
 __all__ = [
     '__version__',
@@ -78,4 +87,6 @@ __all__ = [
     'cie_xyz', 'xyz_to_linear_srgb', 'spectral_basis', 'visible_spectrum',
     'absorption_coefficient', 'thin_film_interference', 'bragg_snell_peak',
     'cauchy_ior', 'SPECTRAL_GLSL', 'SPECTRAL_GLSL_FUNCS',
+    'smin', 'sd_cap2d', 'spiral_band', 'edge_band', 'shade_layer',
+    'SDF2D_GLSL', 'SDF2D_GLSL_FUNCS',
 ]
