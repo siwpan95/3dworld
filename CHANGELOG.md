@@ -3,7 +3,16 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-## [0.7.7] — 2026-11-22 · 截图落点收口：`WORLD3D_DOCS_DIR` 从死变量变生效
+## [0.7.7] — 2026-11-22 · 截图落点收口 + 场景内自定义绘制钩子
+
+### Added
+
+- **`Renderer.render(..., pre_post=None)`** —— 在场景画完、`scene_target` 解绑之前
+  调用的零参回调。GPU 粒子 / 贴花 / 体积光柱这类**不走 `Mesh` + 材质队列**的东西，
+  必须画进 target 且在后处理之前，否则加性光点不会被 Bloom 照亮（画在 composite
+  之后只是贴上去的死点，没有起搏感）。此前 `render()` 没有插入点，调用方要么
+  复制整段管线（含 SSAO/Bloom/composite）才能插一脚，要么放弃后处理。
+  默认 `None`，既有行为完全不变。
 
 ### Fixed
 

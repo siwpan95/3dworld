@@ -90,8 +90,14 @@ class Renderer:
                 program[f'uPointColor{i}'] = Vec3(0, 0, 0)
 
     # ---- 一帧 ----
-    def render(self, camera, scene, aspect=None, window=None):
-        """渲染一帧到屏幕。返回统计字典。"""
+    def render(self, camera, scene, aspect=None, window=None, pre_post=None):
+        """渲染一帧到屏幕。返回统计字典。
+
+        ``pre_post``：**在场景画完、后处理之前**调用的零参回调（2026-11-22 新增）。
+        用途是"场景内的自定义绘制"——GPU 粒子、贴花、体积光柱这类不走
+        ``Mesh``/材质队列的东西。它们必须画进 scene_target、且在 Bloom/SSAO
+        之前，否则加性光点不会被后处理照亮（画在 composite 之后就只是贴上去的死点）。
+        """
         w, h = self.width, self.height
         aspect = aspect if aspect else (w / max(1.0, float(h)))
 
@@ -126,6 +132,11 @@ class Renderer:
             stats['draw_calls'] += t['draw_calls']
             stats['triangles'] += t['triangles']
             glDepthMask(True)
+
+        # 场景内自定义绘制（粒子等）：必须在 target 解绑前 + 后处理之前
+        if pre_post is not None:
+            pre_post()
+
         target.unbind()
 
         # ---- 后处理 ----
