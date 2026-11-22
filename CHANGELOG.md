@@ -3,6 +3,31 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [0.8.0] — 2026-11-23 · Gerstner 水面上提为引擎能力
+
+### Added
+
+- **`engine/water.py`**（自 `examples/water_waves.py` 上提）：`WaterPlane` 封装
+  Gerstner 顶点位移 + 菲涅尔天空反射 + 太阳碎金 + 白沫，波浪参数来自
+  `logic/waves`。另有 `pack_waves()` 与 `build_grid()` 两个纯函数（零 GL、可单测）。
+- `tests/test_water.py`（5 项）：12 槽位打包（空 / 不足 / 超出）、`kd` 数学
+  （`2π/λ`、`√(gk)`）、网格顶点/索引/uv 自洽。
+
+### Notes
+
+- **为什么独立 program、不进 `SHADERS`**：水面不是"PBR 材质的一个参数"——它要 12 组
+  波的方向/波数/角频率（数组 uniform）+ 离岸淡出。硬塞进 `pbr` 会让那个 shader
+  承载两种光照模型。它与 `particles` 同类：自己一套 program，由调用方选趟。
+- **数组 uniform 的三个坑**（源码注释里逐条写死了）：
+  1. 别用 12 个独立 uniform 展开累加 —— 驱动会把末尾几项优化掉，`prog['u_p11']`
+     直接抛 "Uniform not found"（实测只剩 u_p0..u_p10）；
+  2. 数组 uniform 在 pyglet 里键名**不带下标**（`_introspect_uniforms` 会
+     `strip('[0]')`），写 `prog['u_kd[0]']` 会 KeyError；
+  3. 顶点着色器固定循环 12 次、**不 break** —— 否则"振幅恒为 0 的槽位"也会被优化掉，
+     多算几次 sin/cos 可忽略。
+- `set_waves()` 里先 `program.use()` 再写 uniform：这是 `ParticleSystem`
+  踩过的同一个坑（0.7.7 记过），不重复。模块 53 → 54。
+
 ## [0.7.9] — 2026-11-23 · 高度雾（默认关闭，仅 Renderer 路径）
 
 ### Added

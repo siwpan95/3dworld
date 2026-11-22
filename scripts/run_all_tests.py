@@ -114,6 +114,8 @@ MODULES = [
     ('tests.test_sdf2d', 'ALL_SDF2D_TESTS_PASSED', '2D SDF 造型/光照 kit（纯数学 + GLSL 片段）'),
     ('tests.test_texture', 'ALL_TEXTURE_TESTS_PASSED', '贴图管线（颜色空间/通道打包/法线/账务）'),
     ('tests.test_film', 'ALL_FILM_TESTS_PASSED', '声明式成片剪辑 film.html（顺序/确定性/overrides）'),
+    ('tests.test_water', 'ALL_WATER_TESTS_PASSED',
+     'Gerstner 水面（12 槽位打包 / kd 数学 / 网格自洽）'),
     ('tests.test_camera_look_at', 'ALL_CAMERA_TESTS_PASSED',
      '相机朝向（FlyCamera.look_at 反解 / target 镜像 / Shot 通道端到端）'),
     ('tests.test_shot_path', 'ALL_SHOT_PATH_TESTS_PASSED',
