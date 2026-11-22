@@ -123,7 +123,7 @@ def pack_waves(waves):
 
     纯函数、零 GL：``tests/test_water.py`` 直接断言，不需要窗口。
 
-    ``kd_flat`` 是 12×4 的扁平 float 列表（vec4 数组 uniform 按扁平喂）；
+    ``kd`` 是 12 个 4 元组（**不是**扁平 float 列表，见下方注释）；
     ``amps`` 是 12 个 float —— 槽位不足补 0（振幅 0 的波对 sin/cos 无贡献）。
     """
     kd, amps = [], []
@@ -131,10 +131,13 @@ def pack_waves(waves):
         if i < len(waves):
             w = waves[i]
             k = 2.0 * math.pi / float(w.wavelength)
-            kd += [w.direction[0] * k, w.direction[1] * k, k, float(w.omega)]
+            # ⚠️ 必须按 **vec4 元组** 给，不能展开成扁平 float 列表：
+            # pyglet 对 `vec4[12]` 的校验是 "12 个值"，传 48 个 float 会抛
+            # AssertionError: Size of data (48) does not match ... uniform: 12。
+            kd.append((w.direction[0] * k, w.direction[1] * k, k, float(w.omega)))
             amps.append(float(w.amplitude))
         else:
-            kd += [0.0, 0.0, 0.0, 0.0]
+            kd.append((0.0, 0.0, 0.0, 0.0))
             amps.append(0.0)
     return kd, amps
 

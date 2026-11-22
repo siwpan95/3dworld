@@ -38,8 +38,8 @@ def test_empty():
     """没有波时也要给满 12 组零值 —— 着色器不做 break，少一组就是读越界。"""
     kd, amps = pack_waves([])
     assert len(amps) == MAX_WAVES, f'amps 长度 {len(amps)}'
-    assert len(kd) == MAX_WAVES * 4, f'kd 长度 {len(kd)}'
-    assert all(v == 0.0 for v in kd), 'kd 应全零'
+    assert len(kd) == MAX_WAVES, f'kd 应是 {MAX_WAVES} 个 vec4，实际 {len(kd)}'
+    assert all(t == (0.0, 0.0, 0.0, 0.0) for t in kd), 'kd 应全零'
     assert all(v == 0.0 for v in amps), 'amps 应全零'
 
 
@@ -51,7 +51,7 @@ def test_partial_fill():
     assert len(amps) == MAX_WAVES
     assert amps[0] == 0.5 and amps[1] == 0.25
     assert all(a == 0.0 for a in amps[2:]), '尾部槽位必须补零'
-    assert all(v == 0.0 for v in kd[8:]), '对应 kd 尾部也必须补零'
+    assert all(t == (0.0, 0.0, 0.0, 0.0) for t in kd[2:]), '对应 kd 尾部也必须补零'
 
 
 def test_kd_math():
@@ -61,10 +61,11 @@ def test_kd_math():
     kd, _ = pack_waves([w])
     k = 2.0 * math.pi / lam
     omega = math.sqrt(GRAVITY * k)
-    assert abs(kd[0] - k) < 1e-6, f'dx*k={kd[0]} 期望 {k}'
-    assert abs(kd[1]) < 1e-6, f'dz*k={kd[1]} 期望 0'
-    assert abs(kd[2] - k) < 1e-6, f'k={kd[2]} 期望 {k}'
-    assert abs(kd[3] - omega) < 1e-9, f'ω={kd[3]} 期望 {omega}'
+    t = kd[0]
+    assert abs(t[0] - k) < 1e-6, f'dx*k={t[0]} 期望 {k}'
+    assert abs(t[1]) < 1e-6, f'dz*k={t[1]} 期望 0'
+    assert abs(t[2] - k) < 1e-6, f'k={t[2]} 期望 {k}'
+    assert abs(t[3] - omega) < 1e-9, f'ω={t[3]} 期望 {omega}'
 
 
 def test_overflow_waves():
@@ -72,7 +73,7 @@ def test_overflow_waves():
     waves = [Wave(0.1 + i * 0.01, 10.0 + i) for i in range(20)]
     kd, amps = pack_waves(waves)
     assert len(amps) == MAX_WAVES
-    assert len(kd) == MAX_WAVES * 4
+    assert len(kd) == MAX_WAVES
     assert abs(amps[0] - 0.1) < 1e-9
     assert abs(amps[MAX_WAVES - 1] - (0.1 + 11 * 0.01)) < 1e-9
 

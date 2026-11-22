@@ -25,6 +25,11 @@
      `strip('[0]')`），写 `prog['u_kd[0]']` 会 KeyError；
   3. 顶点着色器固定循环 12 次、**不 break** —— 否则"振幅恒为 0 的槽位"也会被优化掉，
      多算几次 sin/cos 可忽略。
+- **第 4 个坑（本轮新踩）**：`vec4[12]` 的 uniform 必须按 **12 个 4 元组**喂，
+  不能展开成 48 个 float —— pyglet 会抛
+  `AssertionError: Size of data (48) does not match size of the uniform: 12`。
+  单元测试当时按"扁平 48"写的，所以**测试全绿但真实 GL 一跑就炸**；这也说明
+  纯函数测试证明不了 uniform 格式，必须有一次真实上下文的调用。
 - `set_waves()` 里先 `program.use()` 再写 uniform：这是 `ParticleSystem`
   踩过的同一个坑（0.7.7 记过），不重复。模块 53 → 54。
 
