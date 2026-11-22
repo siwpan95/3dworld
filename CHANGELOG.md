@@ -3,6 +3,24 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [0.8.1] — 2026-11-23 · 修"纯色自发光根本无效"
+
+### Fixed
+
+- **`Material.emissive_tex=None` 时绑的是 1×1 黑色**，而 PBR 片元算的是
+  `uEmissive * texture(uEmissiveTex)` —— 乘黑恒为 0，**纯色 `emissive` 完全不生效**。
+  按 glTF 语义，`emissiveFactor` 与 `emissiveTexture` 是相乘关系，缺贴图时应为
+  1×1 **白色**。已改为 `white`。
+- 无回归：未设 `emissive` 的材质 `uEmissive` 默认 `(0,0,0)`，乘白仍为 0，
+  67 demo 外观逐像素不变（全量冒烟验证）。
+
+### Notes
+
+- 这个坑的复现路径值得记：做一个"发光反应堆"→ 设 `emissive=[2.4,1.15,0.32]`
+  → 画面里它只是暗金色金属，**不亮**。查着色器才发现是 `乘黑`。
+  同类"写了但没生效"已出现第四次（target 通道、set_uniforms、数组 uniform 格式、
+  emissive 贴图），共同特征是**调用处返回成功、渲染结果无声地不对**。
+
 ## [0.8.0] — 2026-11-23 · Gerstner 水面上提为引擎能力
 
 ### Added

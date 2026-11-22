@@ -28,7 +28,7 @@ def default_textures():
     if 'white' not in _CACHE:
         _CACHE['white'] = _make_1x1(255, 255, 255, 255)     # base/occlusion
         _CACHE['normal'] = _make_1x1(128, 128, 255, 255)    # 法线：(0,0,1)
-        _CACHE['black'] = _make_1x1(0, 0, 0, 255)           # emissive
+        _CACHE['black'] = _make_1x1(0, 0, 0, 255)           # 备用（不再用于 emissive）
     return _CACHE['white'], _CACHE['normal'], _CACHE['black']
 
 
@@ -95,7 +95,7 @@ class Material:
                           (self.mr_tex or white, 'uMRTex'),
                           (self.normal_tex or normal, 'uNormalTex'),
                           (self.occlusion_tex or white, 'uOcclusionTex'),
-                          (self.emissive_tex or black, 'uEmissiveTex')):
+                          (self.emissive_tex or white, 'uEmissiveTex')):
             bind_texture(u, tex)
             program[name] = u
             u += 1
