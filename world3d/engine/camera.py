@@ -222,6 +222,29 @@ class FlyCamera(Camera):
                        self.position[2] + f[2])
         return self
 
+    def look_at(self, target):
+        """把朝向对准世界点（**覆盖基类同名方法**）。
+
+        基类的 ``look_at`` / ``set_target`` 只写 ``self.target``，而 ``FlyCamera``
+        的 view 矩阵**只由 yaw/pitch 现算**、``target`` 只是 ``update()`` 里的
+        只读镜像 —— 对 FlyCamera 调基类版本等于什么也没发生。
+
+        2026-11-22 实测症状：``ShotPlayer`` 的 ``target`` 通道写进去后，相机
+        在 t=52 到位 ``(1,8,2)`` 却仍是 ``yaw=-90, pitch=0``，峡谷崖壁不在画面里；
+        而通道计数照报 5/5（"写成功"和"生效"是两件事）。
+
+        反解公式与 ``forward()`` 互逆：
+        ``yaw = atan2(dz, dx)``、``pitch = asin(dy/|d|)``。
+        """
+        px, py, pz = self.position
+        dx, dy, dz = float(target[0]) - px, float(target[1]) - py, float(target[2]) - pz
+        dist = math.sqrt(dx * dx + dy * dy + dz * dz) or 1.0
+        self.pitch = math.degrees(math.asin(max(-1.0, min(1.0, dy / dist))))
+        self.yaw = math.degrees(math.atan2(dz, dx))
+        f = self.forward()
+        self.target = (px + f[0], py + f[1], pz + f[2])
+        return self
+
     def view_matrix(self):
         f = self.forward()
         return look_at_matrix(self.position,

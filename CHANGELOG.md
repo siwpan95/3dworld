@@ -3,6 +3,28 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [0.7.8] — 2026-11-23 · `FlyCamera.look_at`：Shot 的 target 通道终于真的能动相机
+
+### Fixed
+
+- **`FlyCamera` 的 `target` 是只读镜像，基类 `look_at` / `set_target` 对它无效**。
+  view 矩阵只由 `yaw/pitch` 现算，`target` 只在 `update()` 里被写成 `position + forward`。
+  于是 `ShotPlayer` 的 `target` 通道虽然回报"已应用"（通道计数 5/5），相机却纹丝不动 ——
+  实测相机到位 `(1, 8, 2)` 仍 `yaw=-90, pitch=0`，整幕画面里没有它该看的东西。
+  新增 `FlyCamera.look_at(target)`：反解 `yaw = atan2(dz, dx)`、`pitch = asin(dy/|d|)`，
+  并同步 `target` 镜像。
+- `ShotPlayer._apply_camera` 的 `target` 分支改为优先走 `look_at`；`OrbitCamera`
+  没有该方法，仍落回"设 target"，行为不变（有测试钉住）。
+
+### Notes
+
+- 这类 bug 的特征是**计数是绿的**：`apply()` 返回 1 只表示"写进去了"，不表示"生效了"。
+  所以 `tests/test_camera_look_at.py` 测的是**端到端**（apply 之后 `forward()`
+  必须真的指向 target），而不是只测反解公式。
+- 依赖方（演示仓《造界》）此前用项目层 `_aim()` 绕过；0.7.8 起那层可以删掉，
+  否则就是"临时兜底"变成"长期第二套实现"。
+- `tests/run_all_tests` 模块 52 → 53。
+
 ## [0.7.7] — 2026-11-22 · 截图落点收口 + 场景内自定义绘制钩子
 
 ### Added

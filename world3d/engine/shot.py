@@ -333,7 +333,13 @@ class ShotPlayer:
                 else:
                     return False
             elif prop == 'target':
-                if hasattr(cam, 'target'):
+                # 优先走 look_at：FlyCamera 的 target 是**只读镜像**（view 只由
+                # yaw/pitch 现算），直接赋值等于什么都没发生 —— 2026-11-22 实测
+                # target 通道报"已应用"但相机纹丝不动。FlyCamera.look_at 会反解
+                # yaw/pitch；OrbitCamera 走基类 look_at（等价于设 target）。
+                if hasattr(cam, 'look_at'):
+                    cam.look_at(val)
+                elif hasattr(cam, 'target'):
                     from pyglet.math import Vec3
                     cam.target = Vec3(*val) if not isinstance(cam.target, tuple) else tuple(val)
                 else:
