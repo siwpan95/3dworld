@@ -3,6 +3,24 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [0.8.2] — 2026-11-23 · `arm_ik` 公开化（带 base 参数）
+
+### Added
+
+- **`logic.choreography.arm_ik(target_world, base=None)`** —— 原私有 `_arm_ik`
+  公开并加 `base`。缺省仍是 `ARM_BASE`（choreoward 的固定底座），行为不变；
+  传其它底座即可复用到"多条臂、位置各异"的场景（《造界》第 IV 幕的环形神殿
+  有四条臂，各自底座在 45°/135°/225°/315°）。旧名 `_arm_ik` 保留为别名。
+
+### Notes
+
+- 逐帧驱动关节的一个坑（实测）：`Node.world_matrix` 只是**缓存**，要
+  `update_world()` 才刷新，而 `Renderer` 全程不调它（它假定场景静态）。
+  骨骼/IK 场景必须在 render 前自己调 `scene.root.update_world()`，
+  否则 IK 算得完全正确、四元数也写进去了，画面上**一动不动**。
+  这是"写了但没生效"的第五例（前四例：target 通道 / set_uniforms /
+  vec4 数组格式 / emissive 乘黑）。
+
 ## [0.8.1] — 2026-11-23 · 修"纯色自发光根本无效"
 
 ### Fixed

@@ -110,17 +110,23 @@ def _ease_keys(keys, subdiv=4):
     return out
 
 
-def _arm_ik(target_world):
+def arm_ik(target_world, base=None):
     """两连杆逆运动学：返回 (转台 Y 角, 大臂 Z 角, 小臂相对 Z 角)，单位度。
 
     几何约定（与 presentation/world_renderer.build_arm 一致）：肩关节在
-    ``ARM_BASE + (0, SHOULDER_H, 0)``，大臂沿局部 +Y、绕 Z 旋转，小臂接在
+    ``base + (0, SHOULDER_H, 0)``，大臂沿局部 +Y、绕 Z 旋转，小臂接在
     大臂末端再绕 Z 旋转；转台绕 Y 旋转负责方位。绕 Z 转 θ 把 +Y 映到
     ``(-sinθ, cosθ)``，所以"从 +Y 偏向 +X"对应 θ 为负。
+
+    ``base`` 缺省为模块常量 ``ARM_BASE``（choreoward 的固定底座）；
+    2026-11-23 公开化并加 ``base`` 参数 —— 任何"底座位置不同"的场景
+    （《造界》第 IV 幕的环形神殿有四条臂）都能复用同一套解算，
+    不必各自复写一遍三角函数。
     """
-    d = Vec3(target_world.x - ARM_BASE.x,
-             target_world.y - ARM_BASE.y - SHOULDER_H,
-             target_world.z - ARM_BASE.z)
+    base = ARM_BASE if base is None else base
+    d = Vec3(target_world.x - base.x,
+             target_world.y - base.y - SHOULDER_H,
+             target_world.z - base.z)
     horiz = math.hypot(d.x, d.z)
     # 转台：局部 +X 转到水平目标方向
     turret = math.degrees(math.atan2(-d.z, d.x)) if horiz > 1e-9 else 0.0
@@ -508,3 +514,7 @@ def build_world_timeline(cube_meta, model_meta=(), duration=DURATION, step=0.25)
     channels.append(Channel(CAM_TGT, 'translation',
                             Sampler(fine, [c[1] for c in cam_frames], 'LINEAR')))
     return Timeline(duration, channels)
+
+
+# 旧名保留（内部调用点不逐个改；新代码用 arm_ik）
+_arm_ik = arm_ik
