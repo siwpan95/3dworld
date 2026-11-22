@@ -118,6 +118,29 @@ def parse_args(argv=None):
 
 
 # ----------------------------------------------------------------- 截图 --
+def shot_path(rel):
+    """把 ``SHOTS`` 里的相对路径解析成实际落点。
+
+    ``SHOTS`` 按仓惯例写成 ``'docs/xxx.png'``。默认落到 ``<PROJECT_ROOT>/docs/``；
+    设了 ``WORLD3D_DOCS_DIR`` 时，``docs/`` 前缀改指该目录。绝对路径原样返回。
+
+    2026-11-22 修（0.7.7）：此前 ``DOCS_DIR`` 只定义、从不被消费 ——
+    ``WORLD3D_DOCS_DIR`` 说是"可单独指定截图落点"，实际毫无作用（死变量）。
+    后果在批量验收里显形：``verify_demos.py --smoke-only`` 号称"只跑冒烟"，
+    却因 ``_capture_due`` 无条件按 ``PROJECT_ROOT`` 落盘，把仓内 ``docs/*.png``
+    覆盖掉；而冒烟只跑到 1.5s，``SHOTS`` 里更晚的时刻抓不到 ⇒
+    一套截图混进两个引擎版本，比"整批旧图"更难排查。
+    """
+    if os.path.isabs(rel):
+        return rel
+    p = str(rel).replace('\\', '/')
+    if p == 'docs':
+        return DOCS_DIR
+    if p.startswith('docs/'):
+        return os.path.join(DOCS_DIR, p[len('docs/'):])
+    return os.path.join(PROJECT_ROOT, rel)
+
+
 def capture(window, path):
     """按实际 buffer 尺寸抓帧并存 PNG（DPI 无关，正立）。
 
@@ -384,8 +407,7 @@ class DemoApp:
         while (self._shot_i < len(self._shots)
                and self.time >= self._shots[self._shot_i][0]):
             _, path = self._shots[self._shot_i]
-            if not os.path.isabs(path):
-                path = os.path.join(PROJECT_ROOT, path)
+            path = shot_path(path)
             try:
                 print('[shot]', capture(self.window, path))
             except Exception as e:                     # 不打断演示
@@ -433,7 +455,7 @@ def run(app_cls, argv=None):
               f'worst_frame_ms={worst:.2f} jank_gt20ms={jank * 100:.1f}%')
     if args.shot:
         missing = [p for _, p in app_cls.SHOTS
-                   if not os.path.exists(os.path.join(PROJECT_ROOT, p))]
+                   if not os.path.exists(shot_path(p))]
         if missing:
             raise SystemExit(f'[shot] missing: {missing}')
         print(f'[shot] OK {len(app_cls.SHOTS)} files')
@@ -463,5 +485,5 @@ def orbit_camera_input(app, camera, invert_y=False):
 __all__ = [
     'PROJECT_ROOT', 'DOCS_DIR', 'COL_TITLE', 'COL_STATUS', 'COL_HELP',
     'parse_args', 'capture', 'Hud', 'make_fullscreen_quad', 'DemoApp', 'run',
-    'orbit_camera_input',
+    'orbit_camera_input', 'shot_path',
 ]

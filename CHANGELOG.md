@@ -3,6 +3,34 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [0.7.7] — 2026-11-22 · 截图落点收口：`WORLD3D_DOCS_DIR` 从死变量变生效
+
+### Fixed
+
+- **`world3d/platform/app.py`（`DemoApp`）：`DOCS_DIR` 只定义、从不被消费** ——
+  模块注释写着「`WORLD3D_DOCS_DIR` 可单独指定截图落点」，实际 `_capture_due()`
+  与 `run()` 的事后校验都直接按 `PROJECT_ROOT` 拼路径，环境变量形同虚设。
+  新增 `shot_path(rel)`：`SHOTS` 的 `docs/` 前缀在设了该变量时改指其值，
+  绝对路径原样返回；`_capture_due()` 与 `run()` 的 missing 校验统一走它。
+- **`world3d/engine/app.py`（`EngineApp`）：截图落点按 `os.getcwd()`，与 `DemoApp` 语义不一致** ——
+  从别的目录跑 demo 会写到"当前目录/docs"，且 `capture()` 会静默建出该目录。
+  现统一为「`WORLD3D_PROJECT_ROOT` 优先、否则 cwd」，并同样走 `shot_path()`
+  （`docs/` 前缀可被 `WORLD3D_DOCS_DIR` 重定向）。
+
+### Notes
+
+- **两套骨架各自维护截图逻辑，是本次最容易漏的地方**：先只改了 `DemoApp`，
+  六个 `EngineApp` 宿主 demo（engine_showcase / gltfward / gpu_cull_field /
+  pointcloud_edl / skinned_creature / wboit_demo）的冒烟照样改写 `docs/*.png`。
+  两处 `shot_path` 的 docstring 已互相点名，提醒后续必须同步。
+- 触发场景：演示仓 `verify_demos.py --smoke-only` 号称"只跑冒烟"，却因
+  `_capture_due()` 在**任何模式**下都抓帧（这是有意的历史行为——便于人工跑一遍
+  就留下关键帧），把仓内 `docs/*.png` 覆盖成"只到 1.5s 的半截基线"：
+  一套截图混进两个引擎版本，比整批旧图更难排查。
+- 修复后批量验收只需把 `WORLD3D_DOCS_DIR` 指向临时目录即可零副作用冒烟，
+  同时保留"冒烟也留图"的可观测性（那些图反而能当渲染基线证据）。
+  演示仓已实测：`docs/` 零改动，6 张图落到 `.baseline/smoke/`。
+
 ## [0.7.6] — 2026-11-22 · 声明式成片剪辑 film.html（反哺 OpenFilm 协议思路）
 
 ### Added

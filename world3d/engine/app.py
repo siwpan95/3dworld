@@ -49,7 +49,7 @@ from pyglet.math import Mat4                                     # noqa: E402
 from world3d.engine.hud import Hud                                       # noqa: E402
 from world3d.engine.perf import PerfMonitor                              # noqa: E402
 
-__all__ = ['parse_args', 'capture', 'EngineApp', 'run']
+__all__ = ['parse_args', 'capture', 'EngineApp', 'run', 'shot_path']
 
 
 # --------------------------------------------------------------- 命令行 --
@@ -85,6 +85,32 @@ def parse_args(argv=None):
 
 
 # ----------------------------------------------------------------- 截图 --
+#: 截图落点根。这套骨架历史上按 ``os.getcwd()`` 落盘，与 ``DemoApp``
+#: （platform/app.py，按 PROJECT_ROOT）语义不一致：从别的目录跑 demo 会写到
+#: "当前目录/docs"，``capture()`` 还会静默建出该目录。2026-11-22 统一为
+#: 「环境变量优先、否则 cwd」——后者保持"在仓根运行"的既有行为不变。
+PROJECT_ROOT = os.environ.get('WORLD3D_PROJECT_ROOT') or os.getcwd()
+DOCS_DIR = os.environ.get('WORLD3D_DOCS_DIR') or os.path.join(PROJECT_ROOT, 'docs')
+
+
+def shot_path(rel):
+    """解析 ``SHOTS`` 里的相对路径（与 ``world3d.platform.app.shot_path`` 同语义）。
+
+    ⚠️ 两份骨架（``EngineApp`` / ``DemoApp``）各自维护截图逻辑，**改一处必须同步另一处**。
+    这正是 2026-11-22 的教训：先只修了 ``DemoApp``，六个 ``EngineApp`` 宿主 demo
+    （engine_showcase / gltfward / gpu_cull_field / pointcloud_edl /
+    skinned_creature / wboit_demo）的冒烟照样把 ``docs/*.png`` 改写成半截基线。
+    """
+    if os.path.isabs(rel):
+        return rel
+    p = str(rel).replace('\\', '/')
+    if p == 'docs':
+        return DOCS_DIR
+    if p.startswith('docs/'):
+        return os.path.join(DOCS_DIR, p[len('docs/'):])
+    return os.path.join(PROJECT_ROOT, rel)
+
+
 def capture(window, path):
     """按实际 buffer 尺寸抓帧并存 PNG（DPI 无关，正立）。"""
     path = os.path.abspath(path)
@@ -294,8 +320,7 @@ class EngineApp:
         while (self._shot_i < len(self._shots)
                and self.time >= self._shots[self._shot_i][0]):
             _, path = self._shots[self._shot_i]
-            if not os.path.isabs(path):
-                path = os.path.join(os.getcwd(), path)
+            path = shot_path(path)
             print('[shot]', capture(self.window, path))
             self._shot_i += 1
         if (self._shots and self._shot_i >= len(self._shots)
@@ -337,7 +362,7 @@ def run(app_cls, argv=None):
               f'jank_gt20ms={jank * 100:.1f}%')
     if args.shot:
         missing = [p for _, p in app_cls.SHOTS
-                   if not os.path.exists(os.path.join(os.getcwd(), p))]
+                   if not os.path.exists(shot_path(p))]
         if missing:
             raise SystemExit(f'[shot] missing: {missing}')
         print(f'[shot] OK {len(app_cls.SHOTS)} files')
