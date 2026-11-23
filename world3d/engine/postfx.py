@@ -48,11 +48,15 @@ class PostSettings:
         # focus: 对焦距离（世界单位）；aperture: 光圈直径（越大景深越浅）；
         # focal: 焦距；max_coc: 弥散圆上限（像素，近场不夹会失控）
         self.dof_enabled = False
-        self.dof_focus = 40.0
-        self.dof_aperture = 2.0
+        # 量级说明（2026-11-23 修）：`aperture` 是**世界单位（米）**，
+        # 2.0 意味着"2 米直径的光圈"—— 物理上等于没有景深，55m 处 CoC 直接爆表。
+        # 0.2（20cm）在 30~100m 的机位下给出 0~3.7 的无量纲 CoC，是合理区间。
+        # `coc_scale` 把无量纲 CoC 换成像素：0.2 光圈下取 2.2 → 焦点外 22m 约 8px。
+        self.dof_focus = 52.0
+        self.dof_aperture = 0.2
         self.dof_focal = 50.0
         self.dof_max_coc = 18.0
-        self.dof_coc_scale = 120.0
+        self.dof_coc_scale = 2.2
         self.dof_samples = 16
         # 运动模糊（0.9.4）：shutter 0=关 1=全开；samples 是沿矢量的累积步数
         self.mblur_enabled = False
