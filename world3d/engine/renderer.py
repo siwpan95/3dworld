@@ -50,7 +50,10 @@ class Renderer:
         self.quad = quad or FullscreenQuad()
         self.post = PostChain(self.width, self.height, quad=self.quad,
                               settings=post_settings or PostSettings())
-        self.scene_target = RenderTarget(self.width, self.height, color_count=2)
+        # depth 用 texture 而非 renderbuffer：景深（0.9.3）与体积雾都要采样它。
+        # renderbuffer 不可采样 —— 首版用默认值，dof 直接拿不到深度。
+        self.scene_target = RenderTarget(self.width, self.height, color_count=2,
+                                         depth_attachment='texture')
         self.point_lights = []
         self.programs = {}
         self.stats = {'draw_calls': 0, 'triangles': 0, 'visible': 0,
@@ -174,14 +177,23 @@ class Renderer:
         # ---- 后处理 ----
         post = self.post
         ao_tex, bloom_tex = None, None
+        # 景深（0.9.3）：先把深度线性化，再按 dof.py 生成的 GLSL 做散景 gather。
+        # 结果替代 scene color 继续走 bloom/composite —— 顺序不能反，
+        # 否则 bloom 是在"未虚化"的画面上算的。
+        scene_color = target.color[0]
+        if post.settings.dof_enabled:
+            lin = post.render_linear_depth(target.depth,
+                                           getattr(camera, 'near', 0.1),
+                                           getattr(camera, 'far', 400.0))
+            scene_color = post.render_dof(scene_color, lin)
         if post.settings.ssao_enabled:
             ao_tex = post.render_ssao(
                 target.color[1],
                 camera.projection(aspect),                       # Mat4
                 mat4_to_Mat4(camera.inverse_view_projection(aspect)))
         if post.settings.bloom_enabled:
-            bloom_tex = post.render_bloom(target.color[0])
-        post.composite(target.color[0], w, h, bloom_tex, ao_tex)
+            bloom_tex = post.render_bloom(scene_color)
+        post.composite(scene_color, w, h, bloom_tex, ao_tex)
 
         stats.update(visible=len(visible),
                      culled=scene.stats.get('culled', 0))

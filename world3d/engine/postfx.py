@@ -44,6 +44,16 @@ class PostSettings:
         self.bloom_intensity = 0.5
         self.bloom_levels = 6
         self.bloom_radius = 1.0
+        # 景深 DoF（0.9.3）
+        # focus: 对焦距离（世界单位）；aperture: 光圈直径（越大景深越浅）；
+        # focal: 焦距；max_coc: 弥散圆上限（像素，近场不夹会失控）
+        self.dof_enabled = False
+        self.dof_focus = 40.0
+        self.dof_aperture = 2.0
+        self.dof_focal = 50.0
+        self.dof_max_coc = 18.0
+        self.dof_coc_scale = 120.0
+        self.dof_samples = 16
         # SSAO
         self.ssao_enabled = True
         self.ssao_radius = 0.8
@@ -174,6 +184,94 @@ class PostChain:
         return self.ao_texture
 
     # ---- Bloom ----
+    # 全屏 pass 的通用顶点着色器：FullscreenQuad 喂的是 NDC 顶点，
+    # 属性名必须是 `position`（pyglet 按名字校验），uv 由位置反算。
+    QUAD_VERT = """#version 330 core
+in vec3 position;
+out vec2 uv;
+void main() {
+    uv = position.xy * 0.5 + 0.5;
+    gl_Position = vec4(position, 1.0);
+}"""
+
+    # ---- 景深（0.9.3）----
+    LINEARIZE_FRAG = """#version 330 core
+in vec2 uv;
+out vec4 frag;
+uniform sampler2D uDepth;
+uniform vec2 uNearFar;
+void main() {
+    float d = texture(uDepth, uv).r;
+    // 深度缓冲是 [0,1] 的非线性值，反算到视图空间距离
+    float z = d * 2.0 - 1.0;
+    float n = uNearFar.x, f = uNearFar.y;
+    float lin = (2.0 * n * f) / (f + n - z * (f - n));
+    frag = vec4(lin, 0.0, 0.0, 1.0);
+}"""
+
+    def render_linear_depth(self, depth_tex, near, far):
+        """把非线性深度图转成**线性距离图**（`dof_glsl` 要求的就是这个）。
+
+        单独一个 pass 而不是在 dof 里内联：景深和体积雾共用同一张距离图
+        （`dof.py` 的注释明确要求"别各画一张"）。
+        """
+        from pyglet.graphics.shader import Shader, ShaderProgram
+        from pyglet.gl import GL_DEPTH_TEST, glDisable, glEnable
+        if getattr(self, '_lin_depth_prog', None) is None:
+            self._lin_depth_prog = ShaderProgram(
+                Shader(self.QUAD_VERT, 'vertex'), Shader(self.LINEARIZE_FRAG, 'fragment'))
+            self._lin_depth_tex = RenderTarget(self.width, self.height)
+        glDisable(GL_DEPTH_TEST)
+        self._lin_depth_tex.bind()
+        prog = self._lin_depth_prog
+        prog.use()
+        bind_texture(0, depth_tex)
+        prog['uDepth'] = 0
+        prog['uNearFar'] = (float(near), float(far))
+        self.quad.draw(prog)
+        self._lin_depth_tex.unbind()
+        glEnable(GL_DEPTH_TEST)
+        return self._lin_depth_tex.color[0]
+
+    def render_dof(self, scene_tex, linear_depth_tex):
+        """按 `dof.py` 生成的 GLSL 做散景 gather。返回虚化后的纹理。"""
+        from pyglet.graphics.shader import Shader, ShaderProgram
+        from pyglet.gl import GL_DEPTH_TEST, glDisable, glEnable
+        from world3d.engine.dof import dof_glsl
+
+        s = self.settings
+        key = ('dof', int(s.dof_samples))
+        if getattr(self, '_dof_key', None) != key:
+            body = dof_glsl(n=int(s.dof_samples))
+            # 用 chr(10) 拼换行：直接在字符串里写换行会让 GLSL 片段的
+            # 引号语义混乱（踩过一次，lint 直接报 missing closing quote）。
+            frag = ('#version 330 core' + chr(10)
+                    + 'in vec2 uv;' + chr(10) + 'out vec4 final_colors;' + chr(10)
+                    + body
+                    + chr(10) + 'void main() { final_colors = vec4(dof_apply(uv), 1.0); }' + chr(10))
+            self._dof_prog = ShaderProgram(Shader(self.QUAD_VERT, 'vertex'), Shader(frag, 'fragment'))
+            self._dof_texture = RenderTarget(self.width, self.height)
+            self._dof_key = key
+
+        glDisable(GL_DEPTH_TEST)
+        self._dof_texture.bind()
+        prog = self._dof_prog
+        prog.use()
+        bind_texture(0, scene_tex)
+        bind_texture(1, linear_depth_tex)
+        prog['u_dof_color'] = 0
+        prog['u_dof_depth'] = 1
+        prog['u_dof_focus'] = float(s.dof_focus)
+        prog['u_dof_aperture'] = float(s.dof_aperture)
+        prog['u_dof_focal'] = float(s.dof_focal)
+        prog['u_dof_max_coc'] = float(s.dof_max_coc)
+        prog['u_dof_coc_scale'] = float(s.dof_coc_scale)
+        prog['u_dof_on'] = 1.0
+        self.quad.draw(prog)
+        self._dof_texture.unbind()
+        glEnable(GL_DEPTH_TEST)
+        return self._dof_texture.color[0]
+
     def render_bloom(self, scene_tex):
         """阈值提取 -> 逐级降采样 -> 逐级帐篷上采样累加。返回 bloom 纹理。"""
         s = self.settings

@@ -3,6 +3,39 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [0.9.3] — 2026-11-23 · 景深接入管线（W2 第一项）
+
+### Added
+
+- **`PostChain.render_linear_depth(depth_tex, near, far)`**：把非线性深度缓冲转成
+  **线性距离图**（`dof.py` 的注释明确要求"景深与体积雾共用同一张距离图"）。
+- **`PostChain.render_dof(scene_tex, linear_depth_tex)`**：用 `dof_glsl()` 生成的
+  散景 gather 做虚化，返回独立纹理。
+- `PostSettings` 加 6 个字段：`dof_enabled / dof_focus / dof_aperture /
+  dof_focal / dof_max_coc / dof_coc_scale / dof_samples`。
+- `Renderer.render`：dof 开启时先线性化、再虚化，结果替代 scene color 继续走
+  bloom/composite（顺序不能反，否则 bloom 是在未虚化的画面上算的）。
+- 复用**既有**的 `tests/test_dof.py`（12 项）：CoC / 超焦距 / 景深端点恒等式 / 散景面积均匀。
+  （我一开始误以为没有这个测试、用 6 项版本覆盖了它，被 readme-test-counts 门禁抓住。
+  教训：**加测试前先 ls tests/ 看有没有**。）
+
+### Changed
+
+- **`scene_target` 的深度改用 texture**（原 renderbuffer 不可采样）。
+  这是景深与体积光的前提；渲染目标默认值变了，但外部 API 不变。
+
+### Known issue
+
+**focus 标定未收敛**：当前参数下"整片建筑都虚"，没有"中间清晰"的层次。
+管线是通的（开关对比肉眼可见），但 `focus / aperture / coc_scale` 三者与
+镜头 near/far 的对应关系还需要按实际镜头调。留给 W2 后续与使用方调。
+
+### Why
+
+`docs/W2-STATUS.md` 摸底：csm/dof/motionblur/oit/volumetrics/soft_shadow
+**6 个能力全部零接入** —— 只有"数学 + GLSL 片段生成器"，没有可调用的 pass。
+dof 是其中最轻的（只需一个后处理 pass），所以先做它，验证"pass 接入"这条路。
+
 ## [0.9.2] — 2026-11-23 · scene JSON 点光源 + 物理衰减
 
 ### Added
