@@ -75,12 +75,22 @@ shadow map: min=0.0006 max=1.0000 mean=0.7534  非1.0=37.88%
 **未验证**：pbr 采样后画面**没有变化**（开关前后一模一样）。
 已修 `ndc.z` 的量纲（[-1,1] → [0,1]），但仍无效。
 
-**剩下的疑点（按可能性排）**：
-1. `uShadowEnabled` 实际没传到（`prog_name.startswith('pbr')` 判断可能没命中
-   —— drawable 的 `PROGRAM_NAME` 可能是 `pbr_inst` 之类）；
-2. `uLightVP` 的行列序：shadow pass 用 `mat4_as_Mat4(列主序)`，
-   pbr 里也用它，但 pyglet 上传 mat4 时是否转置需验证；
-3. `suv` 的 y 方向（GL 纹理原点在左下，NDC 也在左下 → 应该一致，但要验）。
+**排查记录（每一条都是排除项，不是猜测）**：
+
+| # | 疑点 | 结论 |
+|---|---|---|
+| 1 | `uShadowEnabled` 没传到 | **排除**：`PROGRAM_NAME` 全是 `pbr`、`uShadowEnabled` 在 uniform 列表里 |
+| 2 | 采样代码没执行 | **排除**：把 `shadow_factor` 硬编码 0.3 → 画面明显变暗（mean 47→81、unique 20→745） |
+| 3 | **`ShadowMap.end()` 不恢复视口** | **真 bug，已修**：`begin()` 把视口改成 1024² 却不还原，后续所有渲染都在错视口里画。**这会影响所有调用 ShadowMap 的代码** |
+| 4 | `suv` 采样坐标 | **未验完**：把 shadow map 当颜色输出，看到的是"上亮下暗的渐变"而不是建筑剪影 —— 说明采到的不是期望的深度结构 |
+| 5 | `uLightVP` 行列序 | **未验完**：`vp` 是列主序（`texel_snap` 改 `m[12]/m[13]` 可证）、`Mat4(*m)` 也按列填，理论上一致 |
+
+**卡在哪**：第 4 条 —— 把 shadow map 当颜色输出时看到渐变而非剪影。
+两种可能：① 绑定的纹理单元不对（`uShadowMap=8` 与材质 0~3 应无冲突，但没验证
+`bind_texture` 的实现）；② `uLightVP` 在 pbr 与 shadow pass 里不是同一个矩阵。
+
+**下一步（明确、可执行）**：在 pbr 里**用同一个矩阵手动算一个已知点的 `suv`**，
+打印出来与 CPU 侧用同一 `vp` 算的对比。差在哪一侧，问题就在哪。
 
 **教训**：这一项花了 2 小时，**1 小时在"以为是 program 问题"上**。
 下次应该**先 dump 中间产物**（shadow map 深度值），再猜 shader —— 那一步只用了 3 分钟

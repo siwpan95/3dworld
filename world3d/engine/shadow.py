@@ -23,6 +23,8 @@ import math
 
 from world3d.engine.camera import FlyCamera
 from world3d.engine.frustum import AABB
+from pyglet.gl import GL_VIEWPORT, GLint, glGetIntegerv
+
 from world3d.engine.targets import RenderTarget
 
 
@@ -60,15 +62,22 @@ class ShadowMap:
     # ---- 渲染深度 ----
     def begin(self):
         from pyglet.gl import GL_DEPTH_TEST, glEnable, glClear, GL_DEPTH_BUFFER_BIT
-        self.rt.bind()
-        # 视口要跟 shadow map 一致（主视口是窗口尺寸）
         from pyglet.gl import glViewport
+        # **先存下原视口**：shadow pass 要把视口改成 1024x1024，
+        # 不存不恢复的话，后续所有渲染都会在 1024x1024 的视口里画 640x360 的内容
+        # —— 画面只画出一角，表现为"全黑/纯色"。这是本项目最后找到的一个坑。
+        self._prev_viewport = (GLint * 4)()
+        glGetIntegerv(GL_VIEWPORT, self._prev_viewport)
+        self.rt.bind()
         glViewport(0, 0, self.size, self.size)
         glEnable(GL_DEPTH_TEST)
         glClear(GL_DEPTH_BUFFER_BIT)
 
     def end(self):
         self.rt.unbind()
+        from pyglet.gl import glViewport
+        v = self._prev_viewport
+        glViewport(v[0], v[1], v[2], v[3])
 
     def render(self, scene, program, camera):
         """用 `shadow` program 把场景画进深度图。
