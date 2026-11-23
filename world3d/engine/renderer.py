@@ -64,6 +64,11 @@ class Renderer:
         # **默认关**：OIT 的合成结果仍是灰白（见 CHANGELOG 0.9.5 的 Known issue），
         # 而普通 alpha 混合在修好 wboit 的 uniform 名后已经正确 —— 默认走它更安全。
         self.use_oit = False
+        # 阴影（0.9.7）：单级 shadow map。级联（csm 的 n>1）是下一步。
+        # 默认关：shadow map 生成正常（37.88% 有几何）但 pbr 采样后画面无变化，
+        # 见 CHANGELOG「阴影」条的 Known issue。等采样通了再默认开。
+        self.use_shadow = False
+        self._shadow = None
         self._oit = None
 
     # ---- 着色器 ----
@@ -153,6 +158,17 @@ class Renderer:
         for d in visible:
             mode = getattr(getattr(d, 'material', None), 'alpha_mode', 'OPAQUE')
             (transparent if mode == 'BLEND' else opaque).append(d)
+
+        # ---- 阴影 pass（0.9.7）：先生成 shadow map，再画不透明物 ----
+        if self.use_shadow and opaque:
+            from world3d.engine.shadow import ShadowMap
+            if self._shadow is None:
+                self._shadow = ShadowMap(1024)
+            aspect_now = float(self.width) / max(1.0, float(self.height))
+            self._shadow.compute_vp(camera, aspect_now, self.environment.sun_dir)
+            self._shadow.begin()
+            self._shadow.render(scene, self.program('shadow'), camera)
+            self._shadow.end()
 
         stats = self._draw_list(opaque, camera)
         oit_color = None
@@ -289,6 +305,17 @@ class Renderer:
                 prog['uIblIntensity'] = 0.0
                 prog['uPrefilterMaxLod'] = 0.0
             prog['uCamPos'] = Vec3(*camera.position)
+            # 阴影：纹理单元 8（0~3 给材质，留出余量）
+            if self._shadow is not None and prog_name.startswith('pbr'):
+                from world3d.engine.targets import bind_texture as _bt
+                _bt(8, self._shadow.texture)
+                prog['uShadowMap'] = 8
+                from world3d.engine.csm import mat4_as_Mat4
+                prog['uLightVP'] = mat4_as_Mat4(self._shadow.vp)
+                prog['uShadowEnabled'] = 1.0
+                prog['uShadowBias'] = 0.0025
+            elif prog_name.startswith('pbr'):
+                prog['uShadowEnabled'] = 0.0
             # 高度雾（2026-11-23）：环境没设就 density=0，着色器整段跳过
             _env = self.environment
             prog['uFogDensity'] = float(getattr(_env, 'fog_density', 0.0))

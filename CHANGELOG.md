@@ -43,6 +43,49 @@
 约 50 分钟：接线 30 分钟（含 4 次替换未命中的返工）+ 验证 20 分钟（4 次机位失败）。
 **接线本身不难，难的是"确认它对了"。**
 
+## [未发版] — 阴影贴图（W2 第四项，**map 生成成功、pbr 采样未生效**）
+
+### Added
+
+- `engine/shadow.py`：`ShadowMap`（1024² 深度纹理 + 单级正交光源矩阵）。
+  `compute_vp()` 借 `csm_matrices(n=1)` 算正交盒 —— 用视锥 8 角点投到光源空间取 AABB，
+  比手算 ortho 可靠（手算最容易把 near/far 卡掉一半阴影）。
+- `shaders.py`：`SHADOW_VERT/FRAG` + pbr 里的 3×3 PCF 采样 + 4 个 uniform。
+- `Renderer.use_shadow`（默认 **False**，见 Known issue）。
+
+### 修掉的三个坑（都记下来，省得下次重踩）
+
+1. **`Mesh.draw()` 里用的是 `self.program`** —— 每个 Mesh 在构建时绑死了 pbr，
+   外面 `prog.use()` 完全无效。必须**临时换 `d.program`**（首版以为 use() 能覆盖，
+   结果画的全是 pbr，深度图永远空）。
+2. **`skip_material=True` 是必需的**：否则 `draw()` 会调 `Material.apply()` 去设
+   `uBaseColor` 等，而 shadow program 没有 → 抛异常。首版用 `except: pass` 吞掉，
+   结果**一个 drawable 都没画进去**，全屏被判阴影 → 画面全黑。
+3. **`normal_mat`**：`_bind_model()` 无条件设它，shadow vert 不声明就抛
+   "uniform not found"；声明了不用又会被优化掉，照样抛。解法：声明 + 乘 0 让它真被用到。
+
+### 已验证 & 未验证
+
+**已验证**（直接读 FBO 深度）：
+```
+shadow map: min=0.0006 max=1.0000 mean=0.7534  非1.0=37.88%
+```
+**37.88% 的像素有几何** —— map 是好的，内容正确。
+
+**未验证**：pbr 采样后画面**没有变化**（开关前后一模一样）。
+已修 `ndc.z` 的量纲（[-1,1] → [0,1]），但仍无效。
+
+**剩下的疑点（按可能性排）**：
+1. `uShadowEnabled` 实际没传到（`prog_name.startswith('pbr')` 判断可能没命中
+   —— drawable 的 `PROGRAM_NAME` 可能是 `pbr_inst` 之类）；
+2. `uLightVP` 的行列序：shadow pass 用 `mat4_as_Mat4(列主序)`，
+   pbr 里也用它，但 pyglet 上传 mat4 时是否转置需验证；
+3. `suv` 的 y 方向（GL 纹理原点在左下，NDC 也在左下 → 应该一致，但要验）。
+
+**教训**：这一项花了 2 小时，**1 小时在"以为是 program 问题"上**。
+下次应该**先 dump 中间产物**（shadow map 深度值），再猜 shader —— 那一步只用了 3 分钟
+就定位到"map 好、采样坏"，早做能省一半时间。
+
 ## [0.9.6] — 2026-11-23 · 修 dof 的参数量级（0.9.3 的 Known issue 闭环）
 
 ### Fixed

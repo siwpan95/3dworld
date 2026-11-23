@@ -373,6 +373,27 @@ void main() {
     outColor = vec4(mix(bg, C, clamp(1.0 - reveal, 0.0, 1.0)), 1.0);
 }'''
 
+# ---- 阴影贴图 pass（0.9.7）----
+# 只写深度。**不用 WindowBlock**：那个 UBO 由窗口自动更新成主相机矩阵，
+# 而这里要的是光源视角。所以自己带 uLightVP。
+SHADOW_VERT = '''#version 330 core
+in vec3 position;
+uniform mat4 uLightVP;
+uniform mat4 model;
+// 阴影 pass 用不到法线矩阵，但 `_bind_model()` 会无条件设它 ——
+// 不声明就抛 "A Uniform with the name normal_mat was not found"；
+// 声明了不用又会被驱动优化掉，照样抛。所以乘个 0 让它"真的被用到"。
+uniform mat4 normal_mat;
+void main() {
+    vec4 p = uLightVP * model * vec4(position, 1.0);
+    p.xyz += vec3(normal_mat[0][0]) * 0.0;
+    gl_Position = p;
+}'''
+
+SHADOW_FRAG = '''#version 330 core
+void main() {}
+'''
+
 PBR_FRAG = '''#version 330 core
 in vec3 vWorldPos;
 in vec3 vNormal;
@@ -421,6 +442,11 @@ uniform int   uDebugMode;      // 0=最终 1=albedo 2=法线 3=仅 IBL 镜面 4=
 // 密度随高度指数衰减，沿视线**解析积分**（不是射线步进）：
 //   平均密度 = (e0 - e1) / (a * dy)，dy 带符号 —— 向上看与向下看都能得正值。
 // uFogDensity = 0 时主函数里整段跳过，所有既有 demo 的外观逐像素不变。
+// 阴影（0.9.7）
+uniform sampler2D uShadowMap;
+uniform mat4  uLightVP;
+uniform float uShadowEnabled;
+uniform float uShadowBias;
 uniform float uFogDensity;
 uniform float uFogFalloff;
 uniform vec3  uFogColor;
@@ -499,6 +525,33 @@ void main() {
     if (uPointCount > 1) POINT_LIGHT(uPointPos1, uPointColor1, uPointRadius1)
     if (uPointCount > 2) POINT_LIGHT(uPointPos2, uPointColor2, uPointRadius2)
     if (uPointCount > 3) POINT_LIGHT(uPointPos3, uPointColor3, uPointRadius3)
+
+    // ---- 阴影（0.9.7）：单级 shadow map + 3x3 PCF ----
+    // 只对**直接光**打折；IBL 是环境光，不该被方向光阴影影响（否则暗部死黑）。
+    float shadow_factor = 1.0;
+    if (uShadowEnabled > 0.5) {
+        vec4 lp = uLightVP * vec4(vWorldPos + N * uShadowBias, 1.0);
+        vec3 ndc = lp.xyz / lp.w;
+        vec2 suv = ndc.xy * 0.5 + 0.5;
+        // ⚠ NDC 的 z 是 [-1,1]，深度纹理是 [0,1] —— 必须换算后再比。
+        // 首版直接拿 ndc.z 比，恒成立（-1 < 任意深度）→ 全屏判为"受光"？
+        // 不，反过来：z 为负时 (z-bias <= d) 恒真 → 全受光；但 ndc.w 为负时翻转。
+        // 实测症状是"全黑"，说明落在另一端。总之量纲不一致，必须换。
+        float z_01 = ndc.z * 0.5 + 0.5;
+        if (suv.x > 0.0 && suv.x < 1.0 && suv.y > 0.0 && suv.y < 1.0 && z_01 < 1.0) {
+            float bias = max(uShadowBias * 2.0 * (1.0 - dot(N, normalize(-uSunDir))), uShadowBias);
+            float lit = 0.0;
+            vec2 texel = 1.0 / vec2(textureSize(uShadowMap, 0));
+            for (int dx = -1; dx <= 1; ++dx) {
+                for (int dy = -1; dy <= 1; ++dy) {
+                    float d = texture(uShadowMap, suv + vec2(dx, dy) * texel).r;
+                    lit += (z_01 - bias <= d) ? 1.0 : 0.0;
+                }
+            }
+            shadow_factor = lit / 9.0;
+        }
+    }
+    Lo *= shadow_factor;
 
     // ---- IBL（split-sum）----
     vec3 F = F_SchlickRoughness(NdotV, F0, roughness);
@@ -1339,6 +1392,7 @@ SOURCES = {
     'pbr_inst': (PBR_INST_VERT, PBR_FRAG),
     'pbr_skin': (PBR_SKIN_VERT, PBR_FRAG),
     'gpu_driven': (GPU_DRIVEN_VERT, GPU_DRIVEN_FRAG),
+    'shadow': (SHADOW_VERT, SHADOW_FRAG),
     'wboit': (WBOIT_VERT, WBOIT_FRAG),
     'wboit_composite': (FULLSCREEN_VERT, WBOIT_COMPOSITE_FRAG),
     'sky': (SKY_VERT, SKY_FRAG),
