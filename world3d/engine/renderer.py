@@ -90,7 +90,8 @@ class Renderer:
                 program[f'uPointColor{i}'] = Vec3(0, 0, 0)
 
     # ---- 一帧 ----
-    def render(self, camera, scene, aspect=None, window=None, pre_post=None):
+    def render(self, camera, scene, aspect=None, window=None, pre_post=None,
+               time=0.0):
         """渲染一帧到屏幕。返回统计字典。
 
         ``pre_post``：**在场景画完、后处理之前**调用的零参回调（2026-11-22 新增）。
@@ -105,6 +106,16 @@ class Renderer:
         if window is not None:
             window.projection = camera.projection(aspect)
             window.view = camera.view_Mat4()
+
+        # 专用节点：**必须在 bind FBO 之前**创建 GL 对象（VAO 不能在 FBO 内建）
+        specials = getattr(scene, 'specials', ())
+        if specials:
+            from world3d.engine.special import prepare_special
+            for sp in specials:
+                if not prepare_special(sp):
+                    import warnings
+                    warnings.warn(f"专用节点 {sp.name!r} 的 kind={sp.kind!r} 未注册"
+                                  f"（缺 engine/{sp.kind}.py 或未调用 register）", RuntimeWarning)
 
         target = self.scene_target
         target.bind()
@@ -132,6 +143,12 @@ class Renderer:
             stats['draw_calls'] += t['draw_calls']
             stats['triangles'] += t['triangles']
             glDepthMask(True)
+
+        # 专用渲染节点（不走 pbr 的 water / sdf / volumetric 等）
+        if specials:
+            from world3d.engine.special import draw_special
+            for sp in specials:
+                draw_special(sp, camera, time, self.environment)
 
         # 场景内自定义绘制（粒子等）：必须在 target 解绑前 + 后处理之前
         if pre_post is not None:

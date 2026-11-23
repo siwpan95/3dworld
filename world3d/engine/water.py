@@ -216,3 +216,32 @@ class WaterPlane:
 
 
 __all__ = ['MAX_WAVES', 'WaterPlane', 'build_grid', 'pack_waves']
+
+
+# ---------------------------------------------------------------- special --
+from world3d.engine.special import register, register_prepare  # noqa: E402
+
+
+@register_prepare('water')
+def _prepare_water_special(special):
+    """只创建 WaterPlane（会建 VAO），**必须在 FBO 未绑定**时调用。"""
+    if special.impl is not None:
+        return
+    from world3d.logic.waves import scaled_preset
+    pr = special.params
+    waves = scaled_preset(int(pr.get('preset', 0)))[1]
+    special.impl = WaterPlane(
+        waves,
+        size=float(pr.get('size', 200.0)),
+        segs=int(pr.get('segs', 48)),
+        y=float(pr.get('y', 0.0)),
+        deep=tuple(pr.get('deep', (0.010, 0.045, 0.075))),
+        shallow=tuple(pr.get('shallow', (0.05, 0.18, 0.22))),
+        foam=float(pr.get('foam', 0.55)))
+
+
+@register('water')
+def _draw_water_special(special, camera, time, env=None):
+    """scene JSON 里 ``{"render": "water", "params": {...}}`` 的绘制。"""
+    _prepare_water_special(special)          # 兜底：漏调 prepare 也不会崩
+    special.impl.draw(time, camera.position, env)

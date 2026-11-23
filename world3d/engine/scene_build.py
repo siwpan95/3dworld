@@ -45,6 +45,7 @@ import math
 
 from world3d.engine import geometry
 from world3d.engine.material import PRESETS, Material
+from world3d.engine.special import Special
 
 __all__ = ['BUILDERS', 'MATERIAL_FIELDS', 'build_meshdata', 'build_material',
            'build_scene', 'load_json', 'validate', 'summarize']
@@ -127,12 +128,12 @@ def build_scene(data, program):
 
     scene = Scene(name=data.get('name', 'scene'))
     root_d = data.get('root', {'name': 'root'})
-    _build_node(root_d, scene.root, program)
+    _build_node(root_d, scene.root, program, scene.specials)
     scene.update()
     return scene
 
 
-def _build_node(nd, parent, program):
+def _build_node(nd, parent, program, specials=None):
     from world3d.engine.mesh import Mesh
     from world3d.engine.scene import Node
 
@@ -147,8 +148,18 @@ def _build_node(nd, parent, program):
         mat = build_material(nd.get('material'))
         n.drawable = Mesh(md, program, mat, name=n.name)
     parent.add(n)
+    # 专用渲染节点：scene JSON 写 "render": "water" 即不走 pbr，
+    # 收集到 scene.specials，由 Renderer 在场景之后单独 dispatch。
+    if 'render' in nd and specials is not None:
+        specials.append(Special(
+            nd.get('name', f'special{len(specials)}'),
+            nd['render'],
+            nd.get('params') or {},
+            nd.get('translation', (0.0, 0.0, 0.0))))
+        return
+
     for cd in nd.get('children', ()):
-        _build_node(cd, n, program)
+        _build_node(cd, n, program, specials)
     return n
 
 

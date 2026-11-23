@@ -3,6 +3,36 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [0.9.0] — 2026-11-23 · 专用渲染节点（scene JSON 可驱动专用 shader）
+
+### Added
+
+- **`engine/special.py`**：`Special` 声明 + 注册表（`register` / `register_prepare`）
+  + `draw_special` / `prepare_special` / `ensure_kind`。
+- `scene_build`：节点写 `{"render": "water", "params": {...}}` 即不走 pbr，
+  解析成 `Special` 收进 `scene.specials`（不进剔除队列）。
+- `Renderer.render()`：新增 `time=` 参数；在 `target.bind()` **之前** prepare、
+  在场景之后 dispatch。
+- `engine/water.py`：注册为 `water` kind（`_prepare_water_special` /
+  `_draw_water_special`）。
+- `tests/test_special.py`（5 项）：注册/未注册/惰性 import/params 副本。
+
+### Why
+
+demo 的关键效果全在**专用 shader**（Gerstner 水、SDF 晶体、体积光），而
+`scene_build` 的 builder 只产出几何、一律走 `pbr` —— 这是"骨架级"的根因：
+**表达得出来 ≠ 渲染得出来**。本版提供插槽，让 scene JSON 能声明"这块走专用管线"。
+
+### Notes（两个新踩的坑，都是静默失败）
+
+1. **VAO 不能在 FBO 绑定期间创建**：首次在 `render()` 里惰性建 `WaterPlane`，
+   `glBindVertexArray` 直接抛 `GL_INVALID_OPERATION (0x1282)`。拆成
+   `prepare`（bind 前）/ `draw`（bind 后）两段。
+2. **注册发生在模块 import 时**：`prepare_special` 没 import `water.py` 就查表，
+   返回 False 但调用方没检查 —— "以为准备了、其实注册表是空的"。
+   加 `ensure_kind()`（约定 kind 名 = 模块名）惰性 import，并让 Renderer 对
+   prepare 失败**打 RuntimeWarning**，不再静默。
+
 ## [0.8.2] — 2026-11-23 · `arm_ik` 公开化（带 base 参数）
 
 ### Added

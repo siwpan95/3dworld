@@ -175,6 +175,8 @@ class Scene:
         self.use_spatial_hash = False
         self._hash = None
         self._hash_cell = 4.0
+        # 专用渲染节点（不走 pbr，见 engine/special.py）：不进剔除队列
+        self.specials = []
 
     # ---- 构建 ----
     def add(self, node, parent=None):

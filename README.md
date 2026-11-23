@@ -125,7 +125,7 @@ scripts/
                        demo 脚手架已随 demo 迁往 3dworld-demos）
   new_kernel.py        脚手架：生成新玩法内核 + 配置树 + 单测，并登记三张表（--undo 可撤销）
   check_imports.py     全仓可达性门禁：world3d/ 下每个模块都 import 一遍（+ sys.path 不变量）
-  run_all_tests.py     54 个测试模块的聚合 runner（数字由 readme-test-modules 门禁钉住）
+  run_all_tests.py     55 个测试模块的聚合 runner（数字由 readme-test-modules 门禁钉住）
   migrate_p2_4.py      P2-4 的一次性迁移工具（保留以便复查改了什么）
 tests/               逻辑层无窗口单测：python -m tests.run_tests
 docs/                设计文档（渲染验证截图已随 demo 迁往 3dworld-demos）
@@ -369,6 +369,7 @@ python -m tests.test_film          声明式成片剪辑 film.html：计划顺�
 python -m tests.test_shot_path     截图落点：docs/ 前缀重定向 + 绝对路径原样 + 两套骨架（DemoApp/EngineApp）同语义（2 项，零 GL）
 python -m tests.test_camera_look_at 相机朝向：FlyCamera.look_at 四向/斜向反解 + target 镜像 + Shot target 通道端到端（5 项，零 GL）
 python -m tests.test_water            Gerstner 水面：12 槽位打包 + kd 数学(2π/λ,√gk) + 网格自洽（5 项，零 GL）
+python -m tests.test_special          专用渲染节点：注册 / 未知 kind 返回 False / 惰性 import / params 副本（5 项，零 GL）
 python -m world3d.cli.frame_plan --all-toggles  帧图门禁：16 种效果组合的计划都必须合法且顺序正确
 python -m world3d.cli.config_boot all   9 个内核 + 13 共同核全部 headless 验收（10 棵树，逐项 OK 标记）
 python scripts\check_imports.py          全仓可达性门禁：world3d/ 下 160 个模块逐个 import
