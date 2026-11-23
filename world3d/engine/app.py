@@ -333,7 +333,15 @@ class EngineApp:
 
     # ------------------------------------------------------------- 入口 --
     def bench_report(self):
-        n, span, mean, median, p1, worst, jank = self.perf.cpu.report()
+        """返回 (frames, span_s, mean, median, p1, worst_ms, jank)。
+
+        2026-11-24 反哺（anatomy3d P16）：原实现按 7 值解包 ``cpu.report()``，
+        但它只返回 6 值 (frames, mean, median, p1, worst, jank) ⇒ 一调就
+        ValueError。与 platform 版 bench_report 的 7 值契约对齐，span 由
+        frames/mean 推出。
+        """
+        n, mean, median, p1, worst, jank = self.perf.cpu.report()
+        span = (n / mean) if mean > 0 else 0.0
         return n, span, mean, median, p1, worst, jank
 
 
