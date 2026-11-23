@@ -3,6 +3,36 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [0.9.2] — 2026-11-23 · scene JSON 点光源 + 物理衰减
+
+### Added
+
+- **`scene JSON` 顶层 `"lights"`**：`[{"pos":[x,y,z], "color":[r,g,b], "radius":12}]`，
+  最多 4 盏（shader 里是具名 uniform）。此前引擎**有** 4 盏点光的 shader 通道
+  （`uPointPos0..3`），但 `scene_build` 不解析、`Scene` 没有字段 ——
+  用 scene JSON 的项目（worldwright / film）一律用不上。
+- `Renderer.set_point_lights()` 接受 `(pos, col, radius)` 三元组（二元组仍兼容）；
+  新增 `DEFAULT_POINT_RADIUS = 30.0`。
+- `tests/test_lights.py`（5 项）：Scene 字段 / 4 盏截断 / 二元三元组 / 默认半径。
+
+### Changed
+
+- **点光衰减改成物理正确 + 平滑截断**（Filament / Frostbite 口径，2026-11-23 调研）：
+  `(1-(d/r)^4)^2 / max(d^2, 1e-4)`。旧实现是纯 `1/(d^2+1e-4)` —— 光会泄漏到
+  很远（洞窟里一支火把能照亮整条走廊），且没有影响半径的概念。
+
+### Why
+
+worldwright 做 r06 洞窟时发现"洞里全黑、加火把也不亮"。查下来：
+引擎有能力、没入口。**这正是推进项目的意义**——用应用暴露引擎缺口，修完反哺。
+
+### Notes
+
+- 颜色是**辐射度**（HDR，可 >1）。10 米外 `1/d² = 0.01`，颜色若只有 1.0
+  等于没有光；室内光源给 50~200 量级。
+- 调试时踩了两次坑：① `.pyc` 缓存过期（源码改完同秒运行，Python 不重编）；
+  ② **`world3d` 是复制安装而非 editable** —— 本地改完不重装，应用侧用的还是旧包。
+
 ## [0.9.1] — 2026-11-23 · 体积光柱（billboard）
 
 ### Added

@@ -177,6 +177,8 @@ class Scene:
         self._hash_cell = 4.0
         # 专用渲染节点（不走 pbr，见 engine/special.py）：不进剔除队列
         self.specials = []
+        # 点光源：[(pos, color, radius), ...]，最多 4 盏（0.9.2）
+        self.point_lights = []
 
     # ---- 构建 ----
     def add(self, node, parent=None):

@@ -127,6 +127,13 @@ def build_scene(data, program):
     from world3d.engine.scene import Scene
 
     scene = Scene(name=data.get('name', 'scene'))
+    # 点光源（0.9.2）：scene JSON 顶层 "lights": [{"pos":[x,y,z],
+    # "color":[r,g,b], "radius": 12}]。此前引擎有 4 盏点光的 shader 通道，
+    # 但 scene JSON 无法声明 —— 用 scene JSON 的项目（含 worldwright）一律用不上。
+    for L in (data.get('lights') or []):
+        scene.point_lights.append((tuple(L.get('pos', (0, 0, 0))),
+                                   tuple(L.get('color', (1, 1, 1))),
+                                   float(L.get('radius', 30.0))))
     root_d = data.get('root', {'name': 'root'})
     _build_node(root_d, scene.root, program, scene.specials)
     scene.update()

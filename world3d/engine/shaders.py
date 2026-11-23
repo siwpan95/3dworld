@@ -400,6 +400,10 @@ uniform vec3  uPointPos0;   uniform vec3 uPointColor0;
 uniform vec3  uPointPos1;   uniform vec3 uPointColor1;
 uniform vec3  uPointPos2;   uniform vec3 uPointColor2;
 uniform vec3  uPointPos3;   uniform vec3 uPointColor3;
+uniform float uPointRadius0;
+uniform float uPointRadius1;
+uniform float uPointRadius2;
+uniform float uPointRadius3;
 
 uniform sampler2D uIrradiance;
 uniform sampler2D uPrefilter;
@@ -466,12 +470,18 @@ void main() {
             Lo += (kd * albedo / PI + spec) * uSunColor * NdotL;
         }
     }
+    // 点光衰减（2026-11-23 调研后改）：平方反比 × 平滑窗口（Filament/Frostbite）。
+    // (1-(d/r)^4)^2 保证在影响半径 r 处平滑归零 —— 否则光会泄漏很远，
+    // 洞窟里一支火把能照亮整条走廊。
     // 点光源写成具名 uniform：GLSL 3.30 不允许动态下标取 sampler/数组元素
-    #define POINT_LIGHT(POS, COL) { \
+    #define POINT_LIGHT(POS, COL, RAD) { \
         vec3 Lv = (POS) - vWorldPos; float dist = length(Lv); \
         vec3 L = Lv / max(dist, 1e-4); vec3 H = normalize(V + L); \
         float NdotL = max(dot(N, L), 0.0); \
-        float atten = 1.0 / (dist * dist + 1e-4); \
+        float _d2 = dist * dist;\
+        float _f = _d2 / max((RAD) * (RAD), 1e-6);\
+        float _s = max(1.0 - _f * _f, 0.0);\
+        float atten = (_s * _s) / max(_d2, 1e-4); \
         if (NdotL > 0.0) { \
             vec3 F = F_Schlick(max(dot(H, V), 0.0), F0); \
             float D = D_GGX(max(dot(N, H), 0.0), roughness); \
@@ -480,10 +490,10 @@ void main() {
             vec3 kd = (vec3(1.0) - F) * (1.0 - metallic); \
             Lo += (kd * albedo / PI + spec) * (COL) * NdotL * atten; \
         } }
-    if (uPointCount > 0) POINT_LIGHT(uPointPos0, uPointColor0)
-    if (uPointCount > 1) POINT_LIGHT(uPointPos1, uPointColor1)
-    if (uPointCount > 2) POINT_LIGHT(uPointPos2, uPointColor2)
-    if (uPointCount > 3) POINT_LIGHT(uPointPos3, uPointColor3)
+    if (uPointCount > 0) POINT_LIGHT(uPointPos0, uPointColor0, uPointRadius0)
+    if (uPointCount > 1) POINT_LIGHT(uPointPos1, uPointColor1, uPointRadius1)
+    if (uPointCount > 2) POINT_LIGHT(uPointPos2, uPointColor2, uPointRadius2)
+    if (uPointCount > 3) POINT_LIGHT(uPointPos3, uPointColor3, uPointRadius3)
 
     // ---- IBL（split-sum）----
     vec3 F = F_SchlickRoughness(NdotV, F0, roughness);

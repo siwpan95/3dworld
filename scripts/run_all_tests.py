@@ -114,6 +114,8 @@ MODULES = [
     ('tests.test_sdf2d', 'ALL_SDF2D_TESTS_PASSED', '2D SDF 造型/光照 kit（纯数学 + GLSL 片段）'),
     ('tests.test_texture', 'ALL_TEXTURE_TESTS_PASSED', '贴图管线（颜色空间/通道打包/法线/账务）'),
     ('tests.test_film', 'ALL_FILM_TESTS_PASSED', '声明式成片剪辑 film.html（顺序/确定性/overrides）'),
+    ('tests.test_lights', 'ALL_LIGHTS_TESTS_PASSED',
+     '点光源（Scene.point_lights / 4 盏截断 / 二元三元组兼容 / 默认半径）'),
     ('tests.test_special', 'ALL_SPECIAL_TESTS_PASSED',
      '专用渲染节点（注册/未注册返回 False/惰性 import/params 副本）'),
     ('tests.test_water', 'ALL_WATER_TESTS_PASSED',

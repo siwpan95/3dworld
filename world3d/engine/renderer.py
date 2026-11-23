@@ -37,6 +37,7 @@ class Renderer:
     """前向 PBR 渲染器 + 后处理链。"""
 
     MAX_POINT_LIGHTS = 4
+    DEFAULT_POINT_RADIUS = 30.0
 
     def __init__(self, width, height, environment=None, post_settings=None,
                  quad=None):
@@ -74,7 +75,12 @@ class Renderer:
 
     # ---- 灯光 ----
     def set_point_lights(self, lights):
-        """最多 4 盏点光（着色器里是 4 个具名 uniform）。"""
+        """最多 4 盏点光。每项 ``(pos, col)`` 或 ``(pos, col, radius)``。
+
+        ``radius`` 是影响半径（米）：光在 r 处平滑归零（0.9.2 起）。缺省用
+        ``DEFAULT_POINT_RADIUS``。此前的实现是纯 1/d²，光会泄漏到很远 ——
+        洞窟里一支火把能照亮整条走廊，不物理。
+        """
         self.point_lights = list(lights)[:self.MAX_POINT_LIGHTS]
         return self
 
@@ -82,12 +88,16 @@ class Renderer:
         program['uPointCount'] = len(self.point_lights)
         for i in range(self.MAX_POINT_LIGHTS):
             if i < len(self.point_lights):
-                pos, col = self.point_lights[i]
+                item = self.point_lights[i]
+                pos, col = item[0], item[1]
+                radius = item[2] if len(item) > 2 else self.DEFAULT_POINT_RADIUS
                 program[f'uPointPos{i}'] = Vec3(*pos)
                 program[f'uPointColor{i}'] = Vec3(*col)
+                program[f'uPointRadius{i}'] = float(radius)
             else:
                 program[f'uPointPos{i}'] = Vec3(0, 0, 0)
                 program[f'uPointColor{i}'] = Vec3(0, 0, 0)
+                program[f'uPointRadius{i}'] = 1.0
 
     # ---- 一帧 ----
     def render(self, camera, scene, aspect=None, window=None, pre_post=None,
@@ -121,6 +131,11 @@ class Renderer:
         target.bind()
         target.clear(color=(0.0, 0.0, 0.0, 1.0), depth=True)
         glEnable(GL_DEPTH_TEST)
+
+        # 场景自带点光源时自动应用（0.9.2）：让 scene JSON 的 "lights" 生效
+        scene_lights = getattr(scene, 'point_lights', None)
+        if scene_lights:
+            self.set_point_lights(scene_lights)
 
         self._draw_sky(camera, aspect)
 
