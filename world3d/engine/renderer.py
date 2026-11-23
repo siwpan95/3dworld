@@ -308,8 +308,9 @@ class Renderer:
             # 阴影：纹理单元 8（0~3 给材质，留出余量）
             if self._shadow is not None and prog_name.startswith('pbr'):
                 from world3d.engine.targets import bind_texture as _bt
-                _bt(8, self._shadow.texture)
-                prog['uShadowMap'] = 8
+                # 纹理单元 8 疑似被占（材质 0~3，其余 pass 也可能用），换到 4 验证
+                _bt(4, self._shadow.texture)
+                prog['uShadowMap'] = 4
                 from world3d.engine.csm import mat4_as_Mat4
                 prog['uLightVP'] = mat4_as_Mat4(self._shadow.vp)
                 prog['uShadowEnabled'] = 1.0
