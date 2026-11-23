@@ -60,6 +60,10 @@ class Renderer:
         self.stats = {'draw_calls': 0, 'triangles': 0, 'visible': 0,
                       'culled': 0, 'instances': 0}
         self.sort_transparent = True
+        # 顺序无关透明（0.9.5）：透明物走 WBOIT 累积，而不是按深度排序的普通混合。
+        # 优点是不用排序、多片叠加不会因顺序出错；代价是两个额外附件。
+        self.use_oit = True
+        self._oit = None
 
     # ---- 着色器 ----
     def program(self, name):
@@ -150,7 +154,27 @@ class Renderer:
             (transparent if mode == 'BLEND' else opaque).append(d)
 
         stats = self._draw_list(opaque, camera)
-        if transparent:
+        oit_color = None
+        if transparent and self.use_oit:
+            # WBOIT：累积到自己的 MRT，再合成回**独立 target**
+            # （合成回 scene_target 会 sampling 与 render 同一纹理 → 反馈循环）
+            from world3d.engine import oit as _oit_mod
+            from world3d.engine.oit import WBOIT
+            # supported() 是**模块级函数**，不是 WBOIT 的类方法（首版写成
+            # WBOIT.supported() 直接 AttributeError）
+            if _oit_mod.supported():
+                if self._oit is None:
+                    self._oit = WBOIT(self.width, self.height)
+                    self._oit_out = RenderTarget(self.width, self.height)
+                self._oit.resize(self.width, self.height)
+                self._oit.begin()
+                self._draw_list(transparent, camera, force_program='wboit')
+                self._oit.end()
+                self._oit_out.bind()
+                self._oit.composite(target.color[0], self.width, self.height)
+                self._oit_out.unbind()
+                oit_color = self._oit_out.color[0]
+        if transparent and not self.use_oit:
             if self.sort_transparent:
                 eye = camera.position
                 transparent.sort(key=lambda d: -_dist2(d, eye))
@@ -181,7 +205,8 @@ class Renderer:
         # 景深（0.9.3）：先把深度线性化，再按 dof.py 生成的 GLSL 做散景 gather。
         # 结果替代 scene color 继续走 bloom/composite —— 顺序不能反，
         # 否则 bloom 是在"未虚化"的画面上算的。
-        scene_color = target.color[0]
+        # OIT 生效时用合成后的纹理（它已经包含不透明场景 + 透明累积）
+        scene_color = oit_color if oit_color is not None else target.color[0]
         _near = getattr(camera, 'near', 0.1)
         _far = getattr(camera, 'far', 400.0)
         # 景深与运动模糊共用同一张线性距离图（两个模块都明确要求别各画一张）
@@ -229,7 +254,7 @@ class Renderer:
         glDepthMask(True)
         glEnable(GL_DEPTH_TEST)
 
-    def _draw_list(self, drawables, camera):
+    def _draw_list(self, drawables, camera, force_program=None):
         """画一批可绘制物（已按材质/透明度分好组）。
 
         材质相同的连续物体只应用一次材质（纹理单元是全局状态，相邻绘制
@@ -240,10 +265,19 @@ class Renderer:
         by_program = {}
         for d in drawables:
             # 按网格类型选程序（Mesh.PROGRAM_NAME：pbr / pbr_inst / pbr_skin …）
-            by_program.setdefault(getattr(d, 'PROGRAM_NAME', 'pbr'), []).append(d)
+            name = force_program or getattr(d, 'PROGRAM_NAME', 'pbr')
+            by_program.setdefault(name, []).append(d)
         for prog_name, items in by_program.items():
             prog = self.program(prog_name)
             prog.use()
+            # `wboit` 是**纯合成型**着色器（只写累积/揭示两张图），没有 IBL/灯的
+            # uniform。首版没排除它，`environment.apply()` 直接抛
+            # "uIrradiance was not found"。
+            if prog_name == 'wboit':
+                for d in items:
+                    d.draw(unit_start=0)
+                    stats['draw_calls'] += 1
+                continue
             # 环境（IBL 三张图 + 太阳）与灯光每帧设一次，物体间不用重复
             start = 0
             if self.environment is not None and getattr(self.environment, 'baked', False):

@@ -3,6 +3,36 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [未发版] — 顺序无关透明（W2 第三项，**代码接通、验证失败**）
+
+### Added
+
+- `Renderer.use_oit`（默认 True）：透明物走 **WBOIT** 累积，不再按深度排序做普通混合。
+- `_draw_list(..., force_program=)`：可强制用某个 program（透明物走 `wboit`）。
+- `wboit` 分支**跳过环境/灯光 uniform**：`wboit` 是纯合成着色器，没有 `uIrradiance`
+  等 uniform（首版没排除，直接抛 "uIrradiance was not found"）。
+- OIT 合成到**独立 target**（`_oit_out`），再用它当 `scene_color` ——
+  合成回 `scene_target` 会 sampling 与 render 同一纹理（反馈循环）。
+
+### Blocked：验证失败，且线索指向别处
+
+四次验证全看不到红色透明板。但**关键观察**：
+
+> `use_oit=False`（普通 alpha 混合）**同样看不到红色**。
+
+所以问题**不在 OIT**，而在透明材质本身 —— 三种可能：
+1. `alpha=0.5` 的板叠三层后，颜色被"加权平均"成灰（画面里能看到一个深灰小方块）；
+2. `wboit` / `pbr` 的 alpha 输出没接对（`frag.a` 恒为 1？）；
+3. 场景配置问题（板太薄 0.4m、相机太远）。
+
+**下一轮应该先查"普通混合下透明物为什么不是红色"**，而不是继续验证 OIT。
+OIT 只是把"排序问题"换掉，"透明物本身渲染对不对"是另一个问题。
+
+### 我在这项上花的时间
+
+约 50 分钟：接线 30 分钟（含 4 次替换未命中的返工）+ 验证 20 分钟（4 次机位失败）。
+**接线本身不难，难的是"确认它对了"。**
+
 ## [0.9.4] — 2026-11-23 · 运动模糊接入管线（W2 第二项，**部分验证**）
 
 ### Added
