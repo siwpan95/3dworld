@@ -3,6 +3,23 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [0.9.1] — 2026-11-23 · 体积光柱（billboard）
+
+### Added
+
+- **`engine/volumetric.py`**：`render: "volumetric"` 的专用节点。一片始终面向
+  相机的四边形，片元用"水平向中心收、垂直向上淡 + 慢速闪烁"的解析渐变，
+  加法混合叠在场景上（配合 Bloom 即为光柱）。
+- 诚实边界：**不是真体积光**（没有射线步进、没有遮挡关系），只在"光柱从上方
+  往下打"这个构图下成立。
+
+### Notes
+
+- `GL_QUADS` 在 3.3 core profile 已移除 —— 必须用两个三角形（首版直接崩）。
+- 专用节点的**模块必须在渲染前发布到安装环境**：本地新增 `volumetric.py` 后
+  没发版就启动渲染，`ensure_kind` 返回 False、光柱静默不画。幸好
+  `prepare_special` 的 RuntimeWarning 在日志里留了痕，才在两分钟后发现。
+
 ## [0.9.0] — 2026-11-23 · 专用渲染节点（scene JSON 可驱动专用 shader）
 
 ### Added
