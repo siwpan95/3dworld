@@ -54,6 +54,11 @@ class PostSettings:
         self.dof_max_coc = 18.0
         self.dof_coc_scale = 120.0
         self.dof_samples = 16
+        # 运动模糊（0.9.4）：shutter 0=关 1=全开；samples 是沿矢量的累积步数
+        self.mblur_enabled = False
+        self.mblur_shutter = 0.5
+        self.mblur_samples = 12
+        self.mblur_max_len = 24.0
         # SSAO
         self.ssao_enabled = True
         self.ssao_radius = 0.8
@@ -271,6 +276,48 @@ void main() {
         self._dof_texture.unbind()
         glEnable(GL_DEPTH_TEST)
         return self._dof_texture.color[0]
+
+    def render_motionblur(self, scene_tex, linear_depth_tex, inv_vp_cur,
+                          vp_prev, cam_pos):
+        """逐像素重投影的运动模糊（0.9.4）。
+
+        与 dof 共用同一张 `linear_depth_tex` —— `motionblur.py` 的注释明确要求
+        "与雾/景深同一张图"。
+        """
+        from pyglet.graphics.shader import Shader, ShaderProgram
+        from pyglet.gl import GL_DEPTH_TEST, glDisable, glEnable
+        from world3d.engine.motionblur import mb_glsl
+
+        s = self.settings
+        key = ('mb', int(s.mblur_samples))
+        if getattr(self, '_mb_key', None) != key:
+            body = mb_glsl(n=int(s.mblur_samples))
+            frag = ('#version 330 core' + chr(10)
+                    + 'in vec2 uv;' + chr(10) + 'out vec4 final_colors;' + chr(10)
+                    + body
+                    + chr(10) + 'void main() { final_colors = vec4(mb_apply(uv), 1.0); }' + chr(10))
+            self._mb_prog = ShaderProgram(Shader(self.QUAD_VERT, 'vertex'),
+                                          Shader(frag, 'fragment'))
+            self._mb_texture = RenderTarget(self.width, self.height)
+            self._mb_key = key
+
+        glDisable(GL_DEPTH_TEST)
+        self._mb_texture.bind()
+        prog = self._mb_prog
+        prog.use()
+        bind_texture(0, scene_tex)
+        bind_texture(1, linear_depth_tex)
+        prog['u_mb_color'] = 0
+        prog['u_mb_depth'] = 1
+        prog['u_mb_inv_vp_cur'] = inv_vp_cur
+        prog['u_mb_vp_prev'] = vp_prev
+        prog['u_mb_cam'] = tuple(float(v) for v in cam_pos)
+        prog['u_mb_shutter'] = float(s.mblur_shutter)
+        prog['u_mb_max_len'] = float(s.mblur_max_len)
+        self.quad.draw(prog)
+        self._mb_texture.unbind()
+        glEnable(GL_DEPTH_TEST)
+        return self._mb_texture.color[0]
 
     def render_bloom(self, scene_tex):
         """阈值提取 -> 逐级降采样 -> 逐级帐篷上采样累加。返回 bloom 纹理。"""

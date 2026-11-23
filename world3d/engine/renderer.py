@@ -55,6 +55,7 @@ class Renderer:
         self.scene_target = RenderTarget(self.width, self.height, color_count=2,
                                          depth_attachment='texture')
         self.point_lights = []
+        self._vp_prev = None
         self.programs = {}
         self.stats = {'draw_calls': 0, 'triangles': 0, 'visible': 0,
                       'culled': 0, 'instances': 0}
@@ -181,11 +182,24 @@ class Renderer:
         # 结果替代 scene color 继续走 bloom/composite —— 顺序不能反，
         # 否则 bloom 是在"未虚化"的画面上算的。
         scene_color = target.color[0]
+        _near = getattr(camera, 'near', 0.1)
+        _far = getattr(camera, 'far', 400.0)
+        # 景深与运动模糊共用同一张线性距离图（两个模块都明确要求别各画一张）
+        lin = None
+        if post.settings.dof_enabled or post.settings.mblur_enabled:
+            lin = post.render_linear_depth(target.depth, _near, _far)
         if post.settings.dof_enabled:
-            lin = post.render_linear_depth(target.depth,
-                                           getattr(camera, 'near', 0.1),
-                                           getattr(camera, 'far', 400.0))
             scene_color = post.render_dof(scene_color, lin)
+        if post.settings.mblur_enabled and self._vp_prev is not None:
+            vp_cur = camera.view_projection(aspect)
+            scene_color = post.render_motionblur(
+                scene_color, lin,
+                camera.inverse_view_projection(aspect),
+                self._vp_prev, camera.position)
+            self._vp_prev = vp_cur
+        elif post.settings.mblur_enabled:
+            # 第一帧没有上一帧的矩阵，跳过并记下来
+            self._vp_prev = camera.view_projection(aspect)
         if post.settings.ssao_enabled:
             ao_tex = post.render_ssao(
                 target.color[1],

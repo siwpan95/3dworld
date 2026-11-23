@@ -3,6 +3,35 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [未发版] — 运动模糊接入管线（W2 第二项，**代码已写、视觉未验证**）
+
+### Added
+
+- **`PostChain.render_motionblur(scene, lin_depth, inv_vp_cur, vp_prev, cam_pos)`**：
+  用 `mb_glsl()` 生成的逐像素重投影做累积。与 dof **共用同一张线性距离图**
+  （`motionblur.py` 的注释明确要求"与雾/景深同一张"）。
+- `PostSettings` 加 4 个字段：`mblur_enabled / mblur_shutter / mblur_samples /
+  mblur_max_len`。
+- `Renderer._vp_prev`：存上一帧 view-projection；首帧无历史则跳过并记录。
+
+### Known issue（必须如实说）
+
+**四次视觉验证全部失败**，所以**不发 0.9.4**：
+
+| 尝试 | 机位 | 结果 |
+|---|---|---|
+| 1 | r03 密城 x=0→26 | 相机移出场景，空白 |
+| 2 | r03 密城 x=2→32 | 贴到建筑上，满屏棕色 |
+| 3 | 自建空旷验证场景（15 根柱） | 全灰（机位或场景配置有问题） |
+| 4 | 复用 r03 shot 的 t=40 机位 + 微移 | 仍空白 |
+
+代码链路是完整的（`render_motionblur` 存在、被调用、lint 过、682 项测试绿），
+但**没有一张能证明它工作的图**。按"能力必须可验证"的标准，这不算完成。
+
+**教训**：第 4 次本应成功（那个机位在 `preview.py` 里出过图），差异在于
+`preview` 用 `ShotPlayer.apply(t)`（连 rotation 一起设），我只用了
+`cam.look_at()`。下手前该先读 `preview.py` 的相机设置代码。
+
 ## [0.9.3] — 2026-11-23 · 景深接入管线（W2 第一项）
 
 ### Added
