@@ -335,7 +335,11 @@ in vec3 vNormal;
 in vec3 vWorld;
 layout(location = 0) out vec4 outAccum;    // Σ c·α·w , Σ α·w
 layout(location = 1) out vec4 outReveal;   // Π(1-α)
-uniform vec3  uColor;
+// ⚠ 必须叫 uBaseColor / uAlpha —— 材质系统（Material.apply）只认这两个名字。
+// 首版叫 uColor，结果 `_draw_list(force_program='wboit')` 走的是材质 apply 路径，
+// uColor 永远是默认值 → 透明物被洗成灰白（同一块红板：不透明 [134,37,36] /
+// 透明 [167,167,166]，2026-11-23 实测）。
+uniform vec3  uBaseColor;
 uniform float uAlpha;
 uniform vec3  uLightDir;
 // McGuire 的距离权重：近处权重高、极远处迅速衰减（避免远景透明糊成一片）
@@ -346,11 +350,12 @@ float wboit_w(float z, float a) {
 void main() {
     vec3 n = normalize(vNormal);
     float ndl = max(dot(n, normalize(uLightDir)), 0.0);
-    vec3 c = uColor * (0.25 + 0.75 * ndl);
+    vec3 c = uBaseColor * (0.25 + 0.75 * ndl);
     float a = uAlpha;
     float w = wboit_w(gl_FragCoord.z, a);
     outAccum  = vec4(c * a * w, a * w);
-    outReveal = vec4(a, 1.0, 1.0, 1.0);    // 配合 (ZERO, 1-SRC) -> 乘 (1-a)
+    outReveal = vec4(a, a, a, a);          // 配合 (ZERO, 1-SRC) -> 每通道乘 (1-a)。
+    // 合成只读 .r，但写全通道更安全（首版写 (a,1,1,1)，G/B/A 会被乘成 0）
 }'''
 
 WBOIT_COMPOSITE_FRAG = '''#version 330 core

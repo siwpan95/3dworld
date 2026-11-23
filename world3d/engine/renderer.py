@@ -60,9 +60,10 @@ class Renderer:
         self.stats = {'draw_calls': 0, 'triangles': 0, 'visible': 0,
                       'culled': 0, 'instances': 0}
         self.sort_transparent = True
-        # 顺序无关透明（0.9.5）：透明物走 WBOIT 累积，而不是按深度排序的普通混合。
-        # 优点是不用排序、多片叠加不会因顺序出错；代价是两个额外附件。
-        self.use_oit = True
+        # 顺序无关透明（0.9.5）：透明物走 WBOIT 累积。
+        # **默认关**：OIT 的合成结果仍是灰白（见 CHANGELOG 0.9.5 的 Known issue），
+        # 而普通 alpha 混合在修好 wboit 的 uniform 名后已经正确 —— 默认走它更安全。
+        self.use_oit = False
         self._oit = None
 
     # ---- 着色器 ----
