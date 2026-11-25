@@ -26,7 +26,7 @@ import time
 
 import numpy as np
 
-from ._weak_torch import (torch, nn, F, NeuralUnavailable, available,
+from ..core._weak_torch import (torch, nn, F, NeuralUnavailable, available,
                           require_torch, default_cache_dir, fresh_ledger)
 from .proctex import (make_marble, make_rust_metal, make_hex_panel,
                       make_circuit, make_brushed, make_wood_planks, make_rock)

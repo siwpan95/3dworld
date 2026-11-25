@@ -5,7 +5,7 @@
 噪声由本模块合成（高斯白噪声，sigma 可调），网络学的是“引擎自己生成的纹理 +
 已知合成退化”的逆映射。与摄像头/视频/照片无关。
 
-弱依赖、权重缓存、能力账字段全部来自 ``engine/_weak_torch``；torch 缺席时
+弱依赖、权重缓存、能力账字段全部来自 ``core/_weak_torch``；torch 缺席时
 模块可安全 import，调用才抛 ``NeuralUnavailable``。
 """
 from __future__ import annotations
@@ -16,7 +16,7 @@ import time
 
 import numpy as np
 
-from ._weak_torch import (torch, nn, F, NeuralUnavailable, available,
+from ..core._weak_torch import (torch, nn, F, NeuralUnavailable, available,
                           require_torch, default_cache_dir, fresh_ledger, bump)
 from .proctex import (make_marble, make_rust_metal, make_hex_panel,
                       make_circuit, make_brushed, make_wood_planks, make_rock)
@@ -61,12 +61,13 @@ if torch is not None:
     class TinyDnCNN(nn.Module):
         """残差式小降噪网络（DnCNN 思路）：预测噪声，再从输入里减掉。"""
 
-        def __init__(self, hidden=32):
+        def __init__(self, hidden=32, channels=3):
             super().__init__()
+            self.channels = int(channels)
             self.body = nn.Sequential(
-                nn.Conv2d(3, hidden, 3, padding=1), nn.ReLU(inplace=True),
+                nn.Conv2d(self.channels, hidden, 3, padding=1), nn.ReLU(inplace=True),
                 nn.Conv2d(hidden, hidden, 3, padding=1), nn.ReLU(inplace=True),
-                nn.Conv2d(hidden, 3, 3, padding=1),
+                nn.Conv2d(hidden, self.channels, 3, padding=1),
             )
 
         def forward(self, x):

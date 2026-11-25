@@ -8,7 +8,7 @@
 """
 import sys
 
-from world3d.engine import _weak_torch as wt
+from world3d.core import _weak_torch as wt
 from world3d.engine import neural_denoise as nd
 
 

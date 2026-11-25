@@ -14,7 +14,7 @@
   核心 wheel 依赖不变，发版策略不受影响；CUDA 版按官方 index-url 自行覆盖。
 - `scripts/train_neural_sr.py`：可复现训练入口，权重默认写 `WORLD3D_MODEL_CACHE`，不入库。
 - `tests/test_neural_sr.py`：无 torch 环境也全绿的惰性导入 / 退化确定性 / 能力账单测。
-- `world3d/engine/_weak_torch.py`：抽出共享弱依赖层（探测 / `require_torch` / 缓存目录 /
+- `world3d/core/_weak_torch.py`：抽出共享弱依赖层（探测 / `require_torch` / 缓存目录 /
   能力账底座），`neural_sr` 已改为复用——这就是“重依赖可复用范式”的落点。
 - `world3d/engine/neural_denoise.py`：程序化纹理神经降噪。干净图来自 `proctex`，
   噪声由 `add_noise` 合成；残差小 CNN（DnCNN 思路，11,011 参数）只学逆退化，
@@ -33,6 +33,28 @@
   PSNR 含噪 20.5148 → 去噪 30.1387 dB（**+9.6239 dB**），11,011 参数，训练约 22–24s；
   在独立 venv（`E:/venvs/3dworld-neural`，torch 2.14.0+cpu 由本机镜像安装）与借用系统
   site-packages 两种环境下**结果逐位一致**；不接外部图像。
+
+## [未发版] — 神经阴影降噪 + 候选否决记录
+
+### Added
+
+- `world3d/engine/neural_shadow.py`：程序化地形射线步进生成“单射线硬阴影 →
+  多射线软阴影”训练对，单通道残差 CNN（复用 `neural_denoise.TinyDnCNN`，
+  5,665 参数）做阴影降噪。留出验证集（20 训练 / 4 验证，48×48）本机 CPU：
+  PSNR 19.8707 → 21.7831 dB（**+1.9124 dB**），IoU 0.8233 → 0.8246；
+  训练约 59s。**不读外部阴影图**。
+- `scripts/train_neural_shadow.py` + `tests/test_neural_shadow.py`；`run_all_tests`
+  注册数 59→60。
+
+### Rejected
+
+- **神经寻路启发式**（`logic/neural_path.py`，未入库）：程序化地牢 + 精确
+  Dijkstra 距离场训练膨胀卷积，1200 步 / 128 图后，留出基准上 MAE 4.403
+  vs octile 4.334（更差），A* 扩展数 38.75 vs 40.00（仅 -3%），路径代价相同。
+  扩展数下界（用精确距离场当 oracle）显示有 54% 空间，但当前网络学不出来。
+  **判定：不纳入引擎**，避免为了“有 CNN”而收一个不如解析启发式的模块。
+- **地形 LOD 预测**：`terrain_lod.select` 只看节点到相机距离，高度数据不参与，
+  CNN 没有可学习信号，直接否决（未写代码）。
 
 ## [0.9.7] - 2026-11-25
 
