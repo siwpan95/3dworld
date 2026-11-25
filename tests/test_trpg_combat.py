@@ -64,6 +64,31 @@ def test_roll_dice():
     print('  ok: NdS 伤害骰')
 
 
+def test_affix_bonus():
+    a = Combatant('player', 30, 14, 10, '长剑')
+    a.equip({'attack': 2, 'damage': 3})
+    assert a.attack_bonus == 12 and a.damage_bonus == 3
+    d = Combatant('orc', 18, 13, 4, '战斧')
+    out = resolve_attack(a, d, _Seq([10, 5]))   # 命中，5+3=8
+    assert out['hit'] and out['damage'] == 8 and d.hp == 10
+    print('  ok: 词缀加成进入攻击/伤害')
+
+
+def test_nested_affix_bonus():
+    a = Combatant('player', 30, 14, 5, '长剑')
+    a.equip({'swift': {'attack': 1}, 'heavy': {'damage': 2}})
+    assert a.attack_bonus == 6 and a.damage_bonus == 2
+    print('  ok: loot_core 嵌套词缀正确入账')
+
+
+def test_wave_scaling():
+    a = make_monster('orc_legionary', wave=1)
+    b = make_monster('orc_legionary', wave=3)
+    assert (a.hp, a.ac, a.attack_bonus) == (18, 13, 4)
+    assert (b.hp, b.ac, b.attack_bonus) == (26, 15, 6)
+    print('  ok: 波次数值缩放')
+
+
 def test_monster_factory():
     m = make_monster('orc_champion')
     assert m.name == 'Orc Warband Champion' and m.hp == 30 and m.ac == 15

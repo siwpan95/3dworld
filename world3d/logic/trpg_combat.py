@@ -60,6 +60,7 @@ class Combatant:
     ac: int
     attack_bonus: int
     weapon: str = '长剑'
+    damage_bonus: int = 0
     max_hp: int = field(init=False)
 
     def __post_init__(self):
@@ -72,6 +73,22 @@ class Combatant:
     def take_damage(self, amount):
         self.hp = max(0, int(self.hp) - max(0, int(amount)))
         return self.hp
+
+    def equip(self, affixes):
+        """把 loot_core 词缀写进战斗数值（demo 口径：永久叠加）。
+
+        loot_core 的 ``drop_from`` 返回 ``{词缀名: {效果: 值}}``；也兼容
+        测试/调用方直接传平铺 ``{'attack': 1}``。
+        """
+        for _name, fx in affixes.items():
+            if isinstance(fx, dict):
+                self.attack_bonus += int(fx.get('attack', 0))
+                self.damage_bonus += int(fx.get('damage', 0))
+            elif _name == 'attack':
+                self.attack_bonus += int(fx)
+            elif _name == 'damage':
+                self.damage_bonus += int(fx)
+        return self
 
 
 def resolve_attack(attacker, defender, rng=random):
@@ -86,6 +103,7 @@ def resolve_attack(attacker, defender, rng=random):
         return out
     num, die = WEAPON_DICE.get(attacker.weapon, (1, 4))
     dmg = roll_dice(num * (2 if crit else 1), die, rng)
+    dmg = max(0, dmg + int(getattr(attacker, 'damage_bonus', 0)))
     defender.take_damage(dmg)
     out.update(hit=True, crit=crit, damage=dmg, hp=defender.hp)
     return out
@@ -103,9 +121,12 @@ MONSTER_STATS = {
 }
 
 
-def make_monster(mid):
+def make_monster(mid, wave=1):
+    """按波次缩放数值：每波 +4 HP / +1 AC / +1 攻击。"""
     name, hp, ac, atk, weapon = MONSTER_STATS[mid]
-    return Combatant(name=name, hp=hp, ac=ac, attack_bonus=atk, weapon=weapon)
+    extra = max(0, int(wave) - 1)
+    return Combatant(name=name, hp=hp + 4 * extra, ac=ac + extra,
+                     attack_bonus=atk + extra, weapon=weapon)
 
 
 class LootRoller:
