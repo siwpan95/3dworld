@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 
-from world3d.logic.trpg_combat import (Combatant, LootRoller, make_monster,
+from world3d.logic.trpg_combat import (Combatant, LootRoller, make_boss, make_monster,
                                        resolve_attack, roll_dice,
                                        roll_weapon_damage)
 
@@ -79,6 +79,21 @@ def test_nested_affix_bonus():
     a.equip({'swift': {'attack': 1}, 'heavy': {'damage': 2}})
     assert a.attack_bonus == 6 and a.damage_bonus == 2
     print('  ok: loot_core 嵌套词缀正确入账')
+
+
+def test_skill_points():
+    a = Combatant('player', 30, 14, 5, '长剑')
+    a.gain_skill_point(2)
+    assert a.spend_skill('power') and a.attack_bonus == 6
+    assert a.spend_skill('precision') and a.damage_bonus == 1
+    assert not a.spend_skill('power') and a.skill_points == 0
+    print('  ok: 技能点花费与加成')
+
+
+def test_boss_stats():
+    b = make_boss()
+    assert b.name == 'Orc Warchief' and b.hp == 120 and b.ac == 17
+    print('  ok: 精英 Boss 数值')
 
 
 def test_wave_scaling():

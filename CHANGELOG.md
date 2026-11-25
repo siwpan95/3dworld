@@ -10,9 +10,11 @@
 - `world3d/logic/trpg_combat.py`：从 `an-engine/allin_engine/trpg/dice.py`（MIT）
   移植 `roll_d20` / `roll_dice` / `roll_weapon_damage`，接 `core/loot_core`
   的权重/保底/词缀；`Combatant` / `resolve_attack` 做 d20+AC、自然 20 双骰。
-- `tests/test_trpg_combat.py`：11 项零 GL 断言（武器骰 / 命中 / 未命中 / 暴击 /
-  HP 钳制 / NdS / 怪物工厂 / 掉落确定性 / 词缀加成 / 嵌套词缀 / 波次缩放）；
-  `run_all_tests` 注册数 64→65，用例 761。
+- `tests/test_trpg_combat.py`：13 项零 GL 断言（武器骰 / 命中 / 未命中 / 暴击 /
+  HP 钳制 / NdS / 怪物工厂 / 掉落确定性 / 词缀加成 / 嵌套词缀 / 波次缩放 /
+  技能点 / Boss 数值）；`run_all_tests` 注册数 64→65，用例 763。
+- `Combatant.gain_skill_point/spend_skill`：power=+1 攻击、precision=+1 伤害；
+  `make_boss()` 提供 W3 精英 Boss（120 HP / AC17 / +8）。
 
 ### Notes
 

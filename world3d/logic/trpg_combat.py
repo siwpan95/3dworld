@@ -27,7 +27,7 @@ from world3d.core.loot_core import LootService
 __all__ = [
     'WEAPON_DICE', 'roll_d20', 'roll_dice', 'roll_weapon_damage',
     'Combatant', 'resolve_attack', 'MONSTER_STATS', 'make_monster',
-    'LootRoller',
+    'make_boss', 'LootRoller',
 ]
 
 #: 常用武器伤害骰（SRD 5.1 / an-engine `data.py` 子集）
@@ -61,6 +61,7 @@ class Combatant:
     attack_bonus: int
     weapon: str = '长剑'
     damage_bonus: int = 0
+    skill_points: int = 0
     max_hp: int = field(init=False)
 
     def __post_init__(self):
@@ -73,6 +74,23 @@ class Combatant:
     def take_damage(self, amount):
         self.hp = max(0, int(self.hp) - max(0, int(amount)))
         return self.hp
+
+    def gain_skill_point(self, n=1):
+        self.skill_points += max(0, int(n))
+        return self.skill_points
+
+    def spend_skill(self, kind='power'):
+        """最小技能点：power=+1 攻击，precision=+1 伤害。"""
+        if self.skill_points <= 0:
+            return False
+        if kind == 'power':
+            self.attack_bonus += 1
+        elif kind == 'precision':
+            self.damage_bonus += 1
+        else:
+            return False
+        self.skill_points -= 1
+        return True
 
     def equip(self, affixes):
         """把 loot_core 词缀写进战斗数值（demo 口径：永久叠加）。
@@ -119,6 +137,11 @@ MONSTER_STATS = {
     'tomb_mummy': ('Tomb Mummy', 20, 12, 3, '战锤'),
     'werewolf_captain': ('Werewolf Captain', 22, 13, 4, '匕首'),
 }
+
+
+def make_boss():
+    """第 3 波精英 Boss（演示数值，不是 SRD 怪物）。"""
+    return Combatant('Orc Warchief', 120, 17, 8, '战斧')
 
 
 def make_monster(mid, wave=1):
