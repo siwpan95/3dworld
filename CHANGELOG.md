@@ -3,7 +3,7 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-## [未发版] — 程序化纹理神经增强（weak dependency）
+## [0.9.8] - 2026-11-25
 
 ### Added
 
@@ -34,9 +34,9 @@
   在独立 venv（`E:/venvs/3dworld-neural`，torch 2.14.0+cpu 由本机镜像安装）与借用系统
   site-packages 两种环境下**结果逐位一致**；不接外部图像。
 
-## [未发版] — 神经阴影降噪 + 候选否决记录
+### 神经阴影降噪 + 候选否决记录
 
-### Added
+#### Added
 
 - `world3d/engine/neural_shadow.py`：程序化地形射线步进生成“单射线硬阴影 →
   多射线软阴影”训练对，单通道残差 CNN（复用 `neural_denoise.TinyDnCNN`，
@@ -46,7 +46,7 @@
 - `scripts/train_neural_shadow.py` + `tests/test_neural_shadow.py`；`run_all_tests`
   注册数 59→60。
 
-### Rejected
+#### Rejected
 
 - **神经寻路启发式**（`logic/neural_path.py`，未入库）：程序化地牢 + 精确
   Dijkstra 距离场训练膨胀卷积，1200 步 / 128 图后，留出基准上 MAE 4.403
