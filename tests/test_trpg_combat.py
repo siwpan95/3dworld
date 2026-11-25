@@ -99,8 +99,8 @@ def test_boss_stats():
 def test_wave_scaling():
     a = make_monster('orc_legionary', wave=1)
     b = make_monster('orc_legionary', wave=3)
-    assert (a.hp, a.ac, a.attack_bonus) == (18, 13, 4)
-    assert (b.hp, b.ac, b.attack_bonus) == (26, 15, 6)
+    assert (a.hp, a.ac, a.attack_bonus) == (26, 14, 5)
+    assert (b.hp, b.ac, b.attack_bonus) == (34, 16, 7)
     print('  ok: 波次数值缩放')
 
 

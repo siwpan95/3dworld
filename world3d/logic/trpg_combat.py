@@ -130,9 +130,9 @@ def resolve_attack(attacker, defender, rng=random):
 #: 6 只 Gobkit 怪的最小战斗数值（演示用；不是 SRD 怪物数据）
 MONSTER_STATS = {
     'minion_a01': ('Minion A-1', 8, 10, 2, '匕首'),
-    'orc_legionary': ('Orc Legionary', 18, 13, 4, '长剑'),
-    'orc_archer': ('Orc Legion Archer', 14, 12, 3, '短弓'),
-    'orc_shaman': ('Orc War Shaman', 12, 11, 2, '短剑'),
+    'orc_legionary': ('Orc Legionary', 26, 14, 5, '长剑'),
+    'orc_archer': ('Orc Legion Archer', 22, 13, 5, '短弓'),
+    'orc_shaman': ('Orc War Shaman', 20, 12, 4, '短剑'),
     'orc_champion': ('Orc Warband Champion', 30, 15, 5, '战斧'),
     'tomb_mummy': ('Tomb Mummy', 20, 12, 3, '战锤'),
     'werewolf_captain': ('Werewolf Captain', 22, 13, 4, '匕首'),

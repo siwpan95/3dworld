@@ -118,6 +118,8 @@ MODULES = [
      '体素球碰撞：墙阻挡 / 沿墙滑动 / 地面支撑 / 边界 / 防穿透'),
     ('tests.test_trpg_combat', 'ALL_TRPG_COMBAT_TESTS_PASSED',
      'TRPG 战斗：d20/AC / 暴击双骰 / HP 钳制 / 掉落确定性'),
+    ('tests.test_civil_war', 'ALL_CIVIL_WAR_TESTS_PASSED',
+     'headless 内战：确定性 / 批量计数 / 装备差距提高胜率'),
     ('tests.test_matcache_lite', 'ALL_MATCACHE_LITE_TESTS_PASSED',
      '材质变体键 → 产物 → 磁盘缓存（Filament matc 思路，零 GLSL）'),
     ('tests.test_gltf_lite', 'ALL_GLTF_LITE_TESTS_PASSED',
