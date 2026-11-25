@@ -3,6 +3,24 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [0.9.12] - 2026-11-25
+
+### Added
+
+- `Combatant.gain_skill_point/spend_skill`：power=+1 攻击、precision=+1 伤害；
+  `make_boss()` 定版 160 HP / AC17 / +9 / 单次攻击；`attacks_per_turn` 支持多打。
+- `world3d/logic/civil_war.py`：headless 3v3/1v6 模拟器（同 AI/攻击 CD/分离力），
+  固定 seed 批量输出胜率/TTK/残血；`tests/test_civil_war.py` 4 项断言。
+- 按 200/300 场数据调 A 队：legionary 26/AC14/+5、archer 22/AC13/+5、
+  shaman 20/AC12/+4；裸装 A42.5/B57.5，A+1dmg 70.0%，B+2dmg 5.5%。
+- Boss 1v6：300 场约 56.0% Boss / 43.0% 六怪，平均 28.7s。
+- `tests/test_trpg_combat.py` 扩到 13 项；`run_all_tests` 66 模块 / 767 用例。
+
+### Notes
+
+- 技能点/Boss/内战平衡台均为 P5 战斗竖切的一部分；没有改玩家输入层。
+- 1v6 与 3v3 使用同一套 `resolve_attack`，Boss 的强度来自 HP/AC/攻击，不来自特判。
+
 ## [0.9.11] - 2026-11-25
 
 ### Added
@@ -10,12 +28,9 @@
 - `world3d/logic/trpg_combat.py`：从 `an-engine/allin_engine/trpg/dice.py`（MIT）
   移植 `roll_d20` / `roll_dice` / `roll_weapon_damage`，接 `core/loot_core`
   的权重/保底/词缀；`Combatant` / `resolve_attack` 做 d20+AC、自然 20 双骰。
-- `tests/test_trpg_combat.py`：13 项零 GL 断言（武器骰 / 命中 / 未命中 / 暴击 /
-  HP 钳制 / NdS / 怪物工厂 / 掉落确定性 / 词缀加成 / 嵌套词缀 / 波次缩放 /
-  技能点 / Boss 数值）；`run_all_tests` 注册数 64→65，用例 763。
-- `Combatant.gain_skill_point/spend_skill`：power=+1 攻击、precision=+1 伤害；
-  `make_boss()` 提供 W3 精英 Boss（160 HP / AC17 / +9 / 单次攻击）；
-  300 场 1v6 模拟约 56% Boss / 43% 六怪。
+- `tests/test_trpg_combat.py`：11 项零 GL 断言（武器骰 / 命中 / 未命中 / 暴击 /
+  HP 钳制 / NdS / 怪物工厂 / 掉落确定性 / 词缀加成 / 嵌套词缀 / 波次缩放）；
+  `run_all_tests` 注册数 64→65，用例 761。
 
 ### Notes
 
