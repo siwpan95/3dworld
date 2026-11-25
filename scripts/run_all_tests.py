@@ -102,6 +102,8 @@ MODULES = [
      '骨架 FK / 采样 / 混合 / 分层 / 加法 / root motion（ozz 思路）'),
     ('tests.test_contact_ik', 'ALL_CONTACT_IK_TESTS_PASSED',
      '接触约束双足 IK：世界锚定 / 两连杆腿求解 / 可达钳制（纯 math，零 GL）'),
+    ('tests.test_neural_sr', 'ALL_NEURAL_SR_TESTS_PASSED',
+     '程序化纹理神经超分：弱依赖惰性导入 / 退化确定性 / 能力账（无 torch 可跑）'),
     ('tests.test_matcache_lite', 'ALL_MATCACHE_LITE_TESTS_PASSED',
      '材质变体键 → 产物 → 磁盘缓存（Filament matc 思路，零 GLSL）'),
     ('tests.test_gltf_lite', 'ALL_GLTF_LITE_TESTS_PASSED',

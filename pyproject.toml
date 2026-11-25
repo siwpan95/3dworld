@@ -57,6 +57,10 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["ruff>=0.17.0", "coverage>=7.0", "numpy>=2.0"]
+# 弱依赖：核心 wheel 不装 torch；只有启用 engine/neural_sr 的可选能力时才需要。
+# CUDA 版不能用 extra 指定 index-url，按 https://pytorch.org/get-started/locally/
+# 选 --index-url 自行覆盖；weak dependency 不影响核心发版策略。
+torch = ["torch>=2.14,<3"]
 # cocos2d 兼容路线备用（见 requirements-pyglet1x.txt）：pyglet 1.x 锁版
 pyglet1x = ["pyglet==1.5.30"]
 

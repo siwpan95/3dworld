@@ -125,7 +125,7 @@ scripts/
                        demo 脚手架已随 demo 迁往 3dworld-demos）
   new_kernel.py        脚手架：生成新玩法内核 + 配置树 + 单测，并登记三张表（--undo 可撤销）
   check_imports.py     全仓可达性门禁：world3d/ 下每个模块都 import 一遍（+ sys.path 不变量）
-  run_all_tests.py     57 个测试模块的聚合 runner（数字由 readme-test-modules 门禁钉住）
+  run_all_tests.py     58 个测试模块的聚合 runner（数字由 readme-test-modules 门禁钉住）
   migrate_p2_4.py      P2-4 的一次性迁移工具（保留以便复查改了什么）
 tests/               逻辑层无窗口单测：python -m tests.run_tests
 docs/                设计文档（渲染验证截图已随 demo 迁往 3dworld-demos）
@@ -155,6 +155,9 @@ docs/                设计文档（渲染验证截图已随 demo 迁往 3dworld
     （`u_joints[MAX_JOINTS]`；⚠️ pyglet 的数组 uniform 只写第 0 个元素，须直调 `glUniformMatrix4fv`）
   - **接触约束双足 IK**（`anim/contact_ik.py`）：程序化步态 + 支撑脚世界锚定 +
     两连杆腿 IK（可达半径钳制），支撑脚不再随骨盆滑；纯 math、headless（13 项零 GL 单测）
+  - **程序化纹理神经超分**（`engine/neural_sr.py`，可选 `3dworld[torch]`）：
+    `proctex` 自造 HR/LR 训练对 → 极小 CNN（ESPCN 思路）→ 回灌材质；torch 为弱依赖，
+    核心 wheel 不变，权重外置不入库，能力账含 PSNR 前后对比
   - **GPU 驱动渲染**（`gpu_cull.py`）：compute 里做**剔除 + LOD + 命令生成**，
     CPU 每帧只 1 次 dispatch + N 次 indirect draw；含**运行时能力探测 + CPU 回退**
   - **PCSS 软阴影**（`soft_shadow.py`）：blocker search → 半影估计 → 可变半径 PCF（Poisson 盘）
@@ -361,6 +364,7 @@ python -m tests.test_jolt_lite      3D 刚体世界：GJK-EPA 穿透（四面体
 python -m tests.test_box2d_lite     2D 序列冲量 solver：warm start + Baumgarte 偏置 + Coulomb 摩擦 + OBB-OBB SAT 裁剪流形（6 项，零 GL）
 python -m tests.test_ozz_lite       骨架 FK / clip 采样 lerp+slerp / 加权混合 / 加法 clip / joint-mask 分层 / root motion / 真实蒙皮网格回放（构建骨架+clip+蒙皮矩阵+线性蒙皮，消费 gltf_lite）（12 项，零 GL）
 python -m tests.test_contact_ik     接触约束双足 IK：程序化步态 / 世界锚定 / 两连杆腿求解 / 可达钳制 / RAW 滑移与 LOCK 归零（13 项，纯 math 零 GL）
+python -m tests.test_neural_sr      程序化纹理神经超分：torch 弱依赖惰性导入 / 合成退化确定性 / 能力账字段（无 torch 环境仍全绿）
 python -m tests.test_matcache_lite  材质变体键 JSON 确定性 → 产物 define 注入 + SHA-256 摘要 → 内存 LRU + 磁盘 pickle；变体实际编译为 GLSL 顶点/片段着色器源串（SKINNING/FOG/ALPHA_TEST/NUM_LIGHTS 驱动，可注入 GL，不调编译器）（11 项，解码核心零 GL）
 python -m tests.test_gltf_lite      glTF 2.0 真实 loader：数据模型/FK/扩展检测/校验 + accessor→numpy 解码/primitive 装配/.glb 二进制加载/skin+animation 提取（11 项，解码核心零 GL）
 python -m tests.test_rid           RID 不透明句柄表：代际失效/槽位复用/跨表拒绝/悬垂句柄可断言/free 幂等（11 项，零 GL）

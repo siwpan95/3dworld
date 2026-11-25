@@ -3,6 +3,26 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [未发版] — 程序化纹理神经超分（weak dependency）
+
+### Added
+
+- `world3d/engine/neural_sr.py`：程序化纹理神经超分能力。HR 来自 `engine/proctex`，
+  LR 由合成退化生成，训练极小 CNN（ESPCN 思路，5,276 参数），`upscale()` 把结果回灌
+  为 RGBA 字节。**不接外部图像/视频/摄像头**，引擎仍保持程序化。
+- `pyproject.toml` optional extra `torch = ["torch>=2.14,<3"]`：torch 是弱依赖，
+  核心 wheel 依赖不变，发版策略不受影响；CUDA 版按官方 index-url 自行覆盖。
+- `scripts/train_neural_sr.py`：可复现训练入口，权重默认写 `WORLD3D_MODEL_CACHE`，不入库。
+- `tests/test_neural_sr.py`：无 torch 环境也全绿的惰性导入 / 退化确定性 / 能力账单测。
+
+### Notes
+
+- 来源记账见 `docs/借鉴记账.md`：仅借 ESPCN/FSRCNN 的思路，算法自研，未复制代码或权重。
+- 本机 CPU 实测（默认配置：96×96 marble，种子 7，5000 步 / lr 0.003）：
+  PSNR 双三次 29.7577 → 模型 30.6984 dB（+0.9407 dB），训练约 26–36s，
+  推理约 26ms/张；固定 `torch.manual_seed(seed)` 后**两次运行逐位一致**。
+  作为闭环证据而非画质承诺。
+
 ## [0.9.7] - 2026-11-25
 
 ### Added
