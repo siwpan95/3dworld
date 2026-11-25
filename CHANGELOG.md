@@ -3,7 +3,7 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-## [未发版] — TRPG 战斗适配
+## [0.9.11] - 2026-11-25
 
 ### Added
 
