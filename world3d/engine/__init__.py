@@ -18,9 +18,9 @@
 
 # 本值只作「源码直跑、未经安装」时的兜底：已安装时 ``world3d.__init__`` 走
 # ``importlib.metadata.version('3dworld')``，以 pyproject 的 version 为准。
-# 2026-11-25 与 pyproject 对齐（0.9.7 注记已过期，实测 pyproject=0.9.8；
+# 2026-11-25 与 pyproject 对齐（0.9.8 注记已过期，实测 pyproject=0.9.9；
 # 发布区门禁 release.version_mismatch 会抓两处不一致）。
-__version__ = '0.9.8'
+__version__ = '0.9.9'
 
 
 def _safe(name, factory):
