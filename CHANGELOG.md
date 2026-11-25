@@ -3,6 +3,23 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [未发版] — TRPG 战斗适配
+
+### Added
+
+- `world3d/logic/trpg_combat.py`：从 `an-engine/allin_engine/trpg/dice.py`（MIT）
+  移植 `roll_d20` / `roll_dice` / `roll_weapon_damage`，接 `core/loot_core`
+  的权重/保底/词缀；`Combatant` / `resolve_attack` 做 d20+AC、自然 20 双骰。
+- `tests/test_trpg_combat.py`：8 项零 GL 断言（武器骰 / 命中 / 未命中 / 暴击 /
+  HP 钳制 / NdS / 怪物工厂 / 掉落确定性）；`run_all_tests` 注册数 64→65。
+
+### Notes
+
+- 代码来源 an-engine（MIT，Copyright (c) 2026 全哥）；武器骰数值参照 SRD 5.1
+  （CC-BY-4.0）。**未复制 Character/Service/法术位体系**，只取纯函数 + 一张
+  常用武器子集，避免把 3dworld 绑到另一个引擎的 Context。
+- 掉落没有重写抽取逻辑：`LootRoller` 直接实例化 `LootService(Context(), ...)`。
+
 ## [0.9.10] - 2026-11-25
 
 ### Added

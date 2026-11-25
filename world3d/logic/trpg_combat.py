@@ -1,0 +1,129 @@
+# -*- coding: utf-8 -*-
+"""TRPG 战斗适配器 —— 复用 an-engine 的骰子/武器伤害口径，接 3dworld 实时战斗。
+
+来源与许可
+----------
+- 骰子函数（``roll_d20`` / ``roll_dice`` / ``roll_weapon_damage``）从
+  ``D:/projects/repos/an-engine/allin_engine/trpg/dice.py`` 移植；
+  an-engine 代码 MIT（Copyright (c) 2026 全哥），本文件保留同一许可精神。
+- ``WEAPON_DICE`` 的武器骰来自 SRD 5.1（CC-BY-4.0）；本文件只取常用子集。
+- 没有复制 an-engine 的 Service/Character 体系；只取纯函数，避免把 3dworld
+  绑到另一个引擎的 Context 上。
+
+不做什么
+--------
+- 不做完整角色卡/技能树/法术位；这里是“实时战斗最小闭环”：
+  d20 + 攻击加值 vs AC，命中后掷武器伤害，暴击双骰。
+- 掉落走本仓 ``core/loot_core.LootService``，不重写权重表/保底/词缀。
+"""
+from __future__ import annotations
+
+import random
+from dataclasses import dataclass, field
+
+from world3d.core._cordis import Context
+from world3d.core.loot_core import LootService
+
+__all__ = [
+    'WEAPON_DICE', 'roll_d20', 'roll_dice', 'roll_weapon_damage',
+    'Combatant', 'resolve_attack', 'MONSTER_STATS', 'make_monster',
+    'LootRoller',
+]
+
+#: 常用武器伤害骰（SRD 5.1 / an-engine `data.py` 子集）
+WEAPON_DICE = {
+    '匕首': (1, 4), '短剑': (1, 6), '长剑': (1, 8), '战斧': (1, 8),
+    '短弓': (1, 6), '长弓': (1, 8), '战锤': (1, 8), '徒手': (1, 3),
+}
+
+
+def roll_d20(rng=random):
+    return rng.randint(1, 20)
+
+
+def roll_dice(count, size, rng=random):
+    count = max(0, int(count))
+    size = max(1, int(size))
+    return sum(rng.randint(1, size) for _ in range(count))
+
+
+def roll_weapon_damage(weapon_name, rng=random):
+    num, die = WEAPON_DICE.get(weapon_name, (1, 4))
+    rolls = [rng.randint(1, die) for _ in range(num)]
+    return rolls, f'{num}d{die}'
+
+
+@dataclass
+class Combatant:
+    name: str
+    hp: int
+    ac: int
+    attack_bonus: int
+    weapon: str = '长剑'
+    max_hp: int = field(init=False)
+
+    def __post_init__(self):
+        self.max_hp = int(self.hp)
+
+    @property
+    def alive(self):
+        return self.hp > 0
+
+    def take_damage(self, amount):
+        self.hp = max(0, int(self.hp) - max(0, int(amount)))
+        return self.hp
+
+
+def resolve_attack(attacker, defender, rng=random):
+    """d20 + 攻击加值 vs AC；命中掷武器伤害，自然 20 双骰。"""
+    roll = roll_d20(rng)
+    crit = roll == 20
+    total = roll + int(attacker.attack_bonus)
+    hit = crit or (roll != 1 and total >= int(defender.ac))
+    out = {'roll': roll, 'total': total, 'hit': False, 'crit': False,
+           'damage': 0, 'hp': defender.hp, 'target': defender.name}
+    if not hit:
+        return out
+    num, die = WEAPON_DICE.get(attacker.weapon, (1, 4))
+    dmg = roll_dice(num * (2 if crit else 1), die, rng)
+    defender.take_damage(dmg)
+    out.update(hit=True, crit=crit, damage=dmg, hp=defender.hp)
+    return out
+
+
+#: 6 只 Gobkit 怪的最小战斗数值（演示用；不是 SRD 怪物数据）
+MONSTER_STATS = {
+    'minion_a01': ('Minion A-1', 8, 10, 2, '匕首'),
+    'orc_legionary': ('Orc Legionary', 18, 13, 4, '长剑'),
+    'orc_archer': ('Orc Legion Archer', 14, 12, 3, '短弓'),
+    'orc_shaman': ('Orc War Shaman', 12, 11, 2, '短剑'),
+    'orc_champion': ('Orc Warband Champion', 30, 15, 5, '战斧'),
+    'tomb_mummy': ('Tomb Mummy', 20, 12, 3, '战锤'),
+    'werewolf_captain': ('Werewolf Captain', 22, 13, 4, '匕首'),
+}
+
+
+def make_monster(mid):
+    name, hp, ac, atk, weapon = MONSTER_STATS[mid]
+    return Combatant(name=name, hp=hp, ac=ac, attack_bonus=atk, weapon=weapon)
+
+
+class LootRoller:
+    """用 ``LootService`` 抽装备；表/词缀是内容数据，抽取逻辑不重写。"""
+
+    def __init__(self, seed=20261125):
+        self.svc = LootService(Context(), {'seed': seed, 'pity_every': 5})
+        self.svc.table('monster_loot', [
+            ('rusty_sword', 50, 1, 1, 'common'),
+            ('iron_axe', 25, 1, 1, 'common'),
+            ('shadow_dagger', 15, 1, 1, 'rare'),
+            ('warden_hammer', 10, 1, 1, 'rare'),
+        ])
+        self.svc.affix_table('monster_loot', [
+            ('sharp', 1.0, {'damage': 1}),
+            ('heavy', 1.0, {'damage': 2}),
+            ('swift', 1.0, {'attack': 1}),
+        ])
+
+    def drop(self, count=1):
+        return self.svc.drop_from('monster_loot', 'monster_loot', count=count)

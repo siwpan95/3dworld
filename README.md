@@ -125,7 +125,7 @@ scripts/
                        demo 脚手架已随 demo 迁往 3dworld-demos）
   new_kernel.py        脚手架：生成新玩法内核 + 配置树 + 单测，并登记三张表（--undo 可撤销）
   check_imports.py     全仓可达性门禁：world3d/ 下每个模块都 import 一遍（+ sys.path 不变量）
-  run_all_tests.py     64 个测试模块的聚合 runner（数字由 readme-test-modules 门禁钉住）
+  run_all_tests.py     65 个测试模块的聚合 runner（数字由 readme-test-modules 门禁钉住）
   migrate_p2_4.py      P2-4 的一次性迁移工具（保留以便复查改了什么）
 tests/               逻辑层无窗口单测：python -m tests.run_tests
 docs/                设计文档（渲染验证截图已随 demo 迁往 3dworld-demos）
@@ -173,6 +173,8 @@ docs/                设计文档（渲染验证截图已随 demo 迁往 3dworld
     多只同 GLB 怪物不会同步摆臂；纯逻辑、零 GL，真实 GLB 已验证 7/13 关节矩阵不同
   - **体素球碰撞/滑动**（`logic/voxel_collision.py`）：复用 `physics3d.sphere_aabb`，
     分轴滑动 + 子步防穿透；3D 洞穴玩家/怪物移动的最小碰撞底座
+  - **TRPG 战斗适配**（`logic/trpg_combat.py`）：裁 an-engine（MIT）的
+    d20/NdS/武器伤害纯函数，接 `loot_core` 权重/保底/词缀；不重写数值系统
   - **GPU 驱动渲染**（`gpu_cull.py`）：compute 里做**剔除 + LOD + 命令生成**，
     CPU 每帧只 1 次 dispatch + N 次 indirect draw；含**运行时能力探测 + CPU 回退**
   - **PCSS 软阴影**（`soft_shadow.py`）：blocker search → 半影估计 → 可变半径 PCF（Poisson 盘）
@@ -386,6 +388,7 @@ python -m tests.test_fov3d         3D 体素 FOV：上下左右 / 墙后不漏�
 python -m tests.test_pathing3d     3D 体素 A*：26 邻接 / 防斜穿墙角 / 洪水填充一致 / 确定性（纯 math，零 GL）
 python -m tests.test_gltf_anim     glTF 每实例 clip：独立状态 / bind 恢复 / 大小写切换 / 循环速度（零 GL）
 python -m tests.test_voxel_collision 体素球碰撞：墙阻挡 / 沿墙滑动 / 地面支撑 / 边界 / 防穿透（纯 math，零 GL）
+python -m tests.test_trpg_combat    TRPG 战斗：d20/AC / 暴击双骰 / HP 钳制 / 掉落确定性（纯逻辑，零 GL）
 python -m tests.test_matcache_lite  材质变体键 JSON 确定性 → 产物 define 注入 + SHA-256 摘要 → 内存 LRU + 磁盘 pickle；变体实际编译为 GLSL 顶点/片段着色器源串（SKINNING/FOG/ALPHA_TEST/NUM_LIGHTS 驱动，可注入 GL，不调编译器）（11 项，解码核心零 GL）
 python -m tests.test_gltf_lite      glTF 2.0 真实 loader：数据模型/FK/扩展检测/校验 + accessor→numpy 解码/primitive 装配/.glb 二进制加载/skin+animation 提取（11 项，解码核心零 GL）
 python -m tests.test_rid           RID 不透明句柄表：代际失效/槽位复用/跨表拒绝/悬垂句柄可断言/free 幂等（11 项，零 GL）
