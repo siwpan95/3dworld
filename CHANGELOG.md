@@ -3,7 +3,7 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-## [未发版] — 程序化纹理神经超分（weak dependency）
+## [未发版] — 程序化纹理神经增强（weak dependency）
 
 ### Added
 
@@ -14,6 +14,13 @@
   核心 wheel 依赖不变，发版策略不受影响；CUDA 版按官方 index-url 自行覆盖。
 - `scripts/train_neural_sr.py`：可复现训练入口，权重默认写 `WORLD3D_MODEL_CACHE`，不入库。
 - `tests/test_neural_sr.py`：无 torch 环境也全绿的惰性导入 / 退化确定性 / 能力账单测。
+- `world3d/engine/_weak_torch.py`：抽出共享弱依赖层（探测 / `require_torch` / 缓存目录 /
+  能力账底座），`neural_sr` 已改为复用——这就是“重依赖可复用范式”的落点。
+- `world3d/engine/neural_denoise.py`：程序化纹理神经降噪。干净图来自 `proctex`，
+  噪声由 `add_noise` 合成；残差小 CNN（DnCNN 思路，11,011 参数）只学逆退化，
+  alpha 不动。**不接外部图像**。复用共享弱依赖层。
+- `scripts/train_neural_denoise.py` + `tests/test_neural_denoise.py`：可复现训练入口
+  与无 torch 全绿单测；`run_all_tests.py` 注册数 58→59。
 
 ### Notes
 
@@ -22,6 +29,10 @@
   PSNR 双三次 29.7577 → 模型 30.6984 dB（+0.9407 dB），训练约 26–36s，
   推理约 26ms/张；固定 `torch.manual_seed(seed)` 后**两次运行逐位一致**。
   作为闭环证据而非画质承诺。
+- 降噪本机 CPU 实测（默认配置：96×96 marble，sigma=25，种子 7，1500 步 / lr 0.002）：
+  PSNR 含噪 20.5148 → 去噪 30.1387 dB（**+9.6239 dB**），11,011 参数，训练约 22–24s；
+  在独立 venv（`E:/venvs/3dworld-neural`，torch 2.14.0+cpu 由本机镜像安装）与借用系统
+  site-packages 两种环境下**结果逐位一致**；不接外部图像。
 
 ## [0.9.7] - 2026-11-25
 

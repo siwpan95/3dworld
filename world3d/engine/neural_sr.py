@@ -26,18 +26,8 @@ import time
 
 import numpy as np
 
-try:
-    import torch
-    from torch import nn
-    import torch.nn.functional as F
-
-    _TORCH_ERROR = None
-except Exception as exc:                       # pragma: no cover - 环境相关
-    torch = None
-    nn = None
-    F = None
-    _TORCH_ERROR = str(exc)
-
+from ._weak_torch import (torch, nn, F, NeuralUnavailable, available,
+                          require_torch, default_cache_dir, fresh_ledger)
 from .proctex import (make_marble, make_rust_metal, make_hex_panel,
                       make_circuit, make_brushed, make_wood_planks, make_rock)
 
@@ -56,42 +46,7 @@ PATTERNS = {
     'rock': make_rock,
 }
 
-_STATS = {
-    'calls': 0,
-    'last_ms': 0.0,
-    'device': 'cpu',
-    'params': 0,
-    'psnr_bicubic': 0.0,
-    'psnr_model': 0.0,
-    'train_steps': 0,
-    'train_loss': 0.0,
-    'scale': 2,
-}
-
-
-class NeuralUnavailable(RuntimeError):
-    """torch 未安装时给出可执行的安装提示，而不是裸 ImportError。"""
-
-
-def available():
-    """torch 是否可用（只探测，不触发任何下载）。"""
-    return torch is not None
-
-
-def require_torch():
-    if torch is None:
-        raise NeuralUnavailable(
-            'neural_sr 需要 torch（弱依赖）。安装: '
-            'pip install "3dworld[torch]" 或 pip install torch>=2.14,<3；'
-            'CUDA 版按 https://pytorch.org/get-started/locally/ 选 index-url。'
-            f'原始导入错误: {_TORCH_ERROR}')
-    return torch
-
-
-def default_cache_dir():
-    return os.environ.get('WORLD3D_MODEL_CACHE',
-                          os.path.join(os.path.expanduser('~'), '.cache',
-                                       'world3d', 'neural'))
+_STATS = fresh_ledger(psnr_bicubic=0.0, psnr_model=0.0, scale=2)
 
 
 def _rgba_array(rgba, width=None, height=None):
