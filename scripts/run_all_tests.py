@@ -110,6 +110,8 @@ MODULES = [
      '神经阴影降噪：程序化高度场 / 软硬阴影对 / 留出验证 PSNR-IoU'),
     ('tests.test_fov3d', 'ALL_FOV3D_TESTS_PASSED',
      '3D 体素 FOV：上下左右 / 墙后不漏光 / DDA LOS 一致 / 缓存能力账'),
+    ('tests.test_pathing3d', 'ALL_PATHING3D_TESTS_PASSED',
+     '3D 体素 A*：26 邻接 / 防斜穿墙角 / 洪水填充一致 / 确定性'),
     ('tests.test_matcache_lite', 'ALL_MATCACHE_LITE_TESTS_PASSED',
      '材质变体键 → 产物 → 磁盘缓存（Filament matc 思路，零 GLSL）'),
     ('tests.test_gltf_lite', 'ALL_GLTF_LITE_TESTS_PASSED',

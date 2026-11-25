@@ -3,7 +3,7 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-## [未发版] — 3D 体素 FOV / DDA 共用底座
+## [未发版] — 3D 体素 FOV / 寻路 / DDA 共用底座
 
 ### Added
 
@@ -14,7 +14,11 @@
   墙格本身可见、墙后不漏光；`Fov3DCache` 移动时刷新、每帧只查表。
 - `tests/test_fov3d.py`：8 项零 GL 断言（空球全可见 / 整墙截断 / 门缝 / 垂直洞 /
   DDA LOS 一致 / opaque 目标可见 / 原点可见 / 缓存能力账）。
-- `run_all_tests` 注册数 60→61；README 测试表与能力清单同步。
+- `world3d/logic/pathing3d.py`：复用 `pathing_core` 的 A* 口径扩到 3D 26 邻接，
+  3D 防斜穿墙角（面/边中间格检查），`astar3d` / `flood_fill3d` / `from_occupancy`。
+- `tests/test_pathing3d.py`：8 项零 GL 断言（体对角 / 门洞 / 垂直 / 防夹缝 /
+  洪水填充 / octile3d / occupancy 适配 / 确定性）。
+- `run_all_tests` 注册数 60→62；README 测试表与能力清单同步。
 
 ### Notes
 

@@ -125,7 +125,7 @@ scripts/
                        demo 脚手架已随 demo 迁往 3dworld-demos）
   new_kernel.py        脚手架：生成新玩法内核 + 配置树 + 单测，并登记三张表（--undo 可撤销）
   check_imports.py     全仓可达性门禁：world3d/ 下每个模块都 import 一遍（+ sys.path 不变量）
-  run_all_tests.py     61 个测试模块的聚合 runner（数字由 readme-test-modules 门禁钉住）
+  run_all_tests.py     62 个测试模块的聚合 runner（数字由 readme-test-modules 门禁钉住）
   migrate_p2_4.py      P2-4 的一次性迁移工具（保留以便复查改了什么）
 tests/               逻辑层无窗口单测：python -m tests.run_tests
 docs/                设计文档（渲染验证截图已随 demo 迁往 3dworld-demos）
@@ -167,6 +167,8 @@ docs/                设计文档（渲染验证截图已随 demo 迁往 3dworld
   - **3D 体素 FOV**（`logic/fov3d.py` + `logic/dda.py`）：复用
     `blockworld._raycast` 的 Amanatides & Woo 3D DDA，支持上下左右全方向；
     墙格本身可见、墙后不漏光；移动时缓存，每帧只查表（8 项零 GL 单测）
+  - **3D 体素寻路**（`logic/pathing3d.py`）：复用 `pathing_core` 的 A* 口径扩到
+    26 邻接，3D 防斜穿墙角（面/边中间格检查），可达性与洪水填充一致
   - **GPU 驱动渲染**（`gpu_cull.py`）：compute 里做**剔除 + LOD + 命令生成**，
     CPU 每帧只 1 次 dispatch + N 次 indirect draw；含**运行时能力探测 + CPU 回退**
   - **PCSS 软阴影**（`soft_shadow.py`）：blocker search → 半影估计 → 可变半径 PCF（Poisson 盘）
@@ -377,6 +379,7 @@ python -m tests.test_neural_sr      程序化纹理神经超分：torch 弱依�
 python -m tests.test_neural_denoise 程序化纹理神经降噪：共享弱依赖层 / 合成噪声确定性 / alpha 保护 / 能力账（无 torch 环境仍全绿）
 python -m tests.test_neural_shadow  神经阴影降噪：程序化高度场 / 软硬阴影对 / 留出验证 PSNR-IoU（无 torch 环境仍全绿）
 python -m tests.test_fov3d         3D 体素 FOV：上下左右 / 墙后不漏光 / DDA LOS 一致 / 缓存能力账（纯 math，零 GL）
+python -m tests.test_pathing3d     3D 体素 A*：26 邻接 / 防斜穿墙角 / 洪水填充一致 / 确定性（纯 math，零 GL）
 python -m tests.test_matcache_lite  材质变体键 JSON 确定性 → 产物 define 注入 + SHA-256 摘要 → 内存 LRU + 磁盘 pickle；变体实际编译为 GLSL 顶点/片段着色器源串（SKINNING/FOG/ALPHA_TEST/NUM_LIGHTS 驱动，可注入 GL，不调编译器）（11 项，解码核心零 GL）
 python -m tests.test_gltf_lite      glTF 2.0 真实 loader：数据模型/FK/扩展检测/校验 + accessor→numpy 解码/primitive 装配/.glb 二进制加载/skin+animation 提取（11 项，解码核心零 GL）
 python -m tests.test_rid           RID 不透明句柄表：代际失效/槽位复用/跨表拒绝/悬垂句柄可断言/free 幂等（11 项，零 GL）
