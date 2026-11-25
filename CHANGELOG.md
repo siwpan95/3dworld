@@ -3,6 +3,26 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [未发版] — 3D 体素 FOV / DDA 共用底座
+
+### Added
+
+- `world3d/logic/dda.py`：3D 体素 DDA（Amanatides & Woo），从
+  `examples/blockworld.py:477 _raycast` 的 3D DDA 抽成无 demo 依赖的 `logic` 层，
+  提供 `iter_cells` / `line_of_sight3d` / `visible_through3d`。
+- `world3d/logic/fov3d.py`：3D 体素 FOV，复用 DDA 做逐格射线，支持上下左右全方向；
+  墙格本身可见、墙后不漏光；`Fov3DCache` 移动时刷新、每帧只查表。
+- `tests/test_fov3d.py`：8 项零 GL 断言（空球全可见 / 整墙截断 / 门缝 / 垂直洞 /
+  DDA LOS 一致 / opaque 目标可见 / 原点可见 / 缓存能力账）。
+- `run_all_tests` 注册数 60→61；README 测试表与能力清单同步。
+
+### Notes
+
+- 算法来源：Amanatides & Woo 1987 的体素遍历；实现复用本仓
+  `blockworld._raycast` 的同一套 DDA，**未引入第三方 raycaster**。
+- 本机基准（32×16×32 程序化洞穴，Python 3.13 CPU）：半径 8 精确模式 ≈14.2ms，
+  半径 12 ≈86.7ms；FOV 只在移动时刷新，每帧查询 O(1)。
+
 ## [0.9.8] - 2026-11-25
 
 ### Added
