@@ -3,6 +3,22 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [未发版] — glTF 每实例动画
+
+### Added
+
+- `world3d/engine/gltf_anim.py`：`GLTFAnimator` 把 clip 采样、bind 恢复、时间推进
+  抽成纯逻辑播放器；每个实例使用自己的 `node_map`，多只同 GLB 怪物不会共享
+  clip 状态/同步摆臂。零 GL，可 headless 单测。
+- `tests/test_gltf_anim.py`：5 项断言（双实例独立 / bind 恢复 / 大小写切换 /
+  循环速度 / 静态 GLB 安全）；`run_all_tests` 注册数 62→63。
+
+### Notes
+
+- 真实 GLB 验证：`orc_legionary.glb` 加载两次，分别 Idle t=0.2 / Attack t=0.5，
+  13 个关节中 **7 个矩阵不同**，证明实例状态独立；未复制第三方代码。
+- 下一步 P3 剩余：等距相机 + 体素碰撞；之后 P4 三条神经能力进 B demo。
+
 ## [0.9.9] - 2026-11-25
 
 ### Added

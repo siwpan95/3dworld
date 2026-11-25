@@ -112,6 +112,8 @@ MODULES = [
      '3D 体素 FOV：上下左右 / 墙后不漏光 / DDA LOS 一致 / 缓存能力账'),
     ('tests.test_pathing3d', 'ALL_PATHING3D_TESTS_PASSED',
      '3D 体素 A*：26 邻接 / 防斜穿墙角 / 洪水填充一致 / 确定性'),
+    ('tests.test_gltf_anim', 'ALL_GLTF_ANIM_TESTS_PASSED',
+     'glTF 每实例 clip：独立状态 / bind 恢复 / 大小写切换 / 循环速度'),
     ('tests.test_matcache_lite', 'ALL_MATCACHE_LITE_TESTS_PASSED',
      '材质变体键 → 产物 → 磁盘缓存（Filament matc 思路，零 GLSL）'),
     ('tests.test_gltf_lite', 'ALL_GLTF_LITE_TESTS_PASSED',
