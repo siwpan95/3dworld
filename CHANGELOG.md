@@ -3,6 +3,22 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [0.9.7] - 2026-11-25
+
+### Added
+
+- `world3d/anim/contact_ik.py`：接触约束双足 IK —— 程序化步态 `gait_targets` /
+  世界锚定 `contact_lock` / 两连杆腿 IK `two_bone_ik` / 整帧位姿 `solve_pose`。
+  纯 `math` 元组、零 GL、headless 可断言；支撑脚锚在世界坐标，不再随骨盆滑移。
+- `tests/test_contact_ik.py`：13 项零 GL 单测（确定性 / 世界锚定 / 两段骨长守恒 /
+  RAW 滑移存在 / LOCK 滑移归零 / 正常步态不钳制 / 越界钳制后仍守恒 / 周期连续性）。
+- demos 仓 `contactward` 由自包含能力快照退为薄壳，消费本模块。
+
+### Notes
+
+- 问题定义参考 FlowHMR/third_party 的接触规划术语；算法自研，**未复制任何第三方
+  代码、权重或模型文件**，不引入新的运行时依赖。
+
 ## [未发版] — 顺序无关透明（W2 第三项，**代码接通、验证失败**）
 
 ### Added
