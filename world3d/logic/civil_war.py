@@ -20,13 +20,15 @@ import math
 import random
 from dataclasses import dataclass, field
 
-from .trpg_combat import make_monster, resolve_attack
+from .trpg_combat import make_boss, make_monster, resolve_attack
 
-__all__ = ['TEAM_A', 'TEAM_B', 'HOME', 'Fighter', 'MatchResult',
+__all__ = ['TEAM_A', 'TEAM_B', 'TEAM_BOSS', 'TEAM_ALL', 'HOME', 'Fighter', 'MatchResult',
            'simulate_match', 'batch']
 
 TEAM_A = ('orc_legionary', 'orc_archer', 'orc_shaman')
 TEAM_B = ('orc_champion', 'tomb_mummy', 'werewolf_captain')
+TEAM_ALL = TEAM_A + TEAM_B
+TEAM_BOSS = ('orc_warchief',)
 HOME = {
     'orc_legionary': (-7.5, 0.0, 0.0),
     'orc_archer': (-4.5, 0.0, 0.0),
@@ -34,6 +36,7 @@ HOME = {
     'orc_champion': (1.5, 0.0, 0.0),
     'tomb_mummy': (4.5, 0.0, 0.0),
     'werewolf_captain': (7.5, 0.0, 0.0),
+    'orc_warchief': (0.0, 0.0, 1.8),
 }
 ATTACK_RANGE = 2.2
 MOVE_SPEED = 2.4
@@ -75,7 +78,7 @@ def _spawn(team_a, team_b, gear_a=None, gear_b=None):
     out = []
     for team, ids, gear in (('A', team_a, gear_a), ('B', team_b, gear_b)):
         for mid in ids:
-            c = make_monster(mid)
+            c = make_boss() if mid == 'orc_warchief' else make_monster(mid)
             if gear and mid in gear:
                 c.equip(gear[mid])
             x, _, z = HOME.get(mid, (0.0, 0.0, 0.0))
@@ -118,13 +121,16 @@ def simulate_match(team_a=TEAM_A, team_b=TEAM_B, seed=0,
             if f.cd > 0.0:
                 continue
             f.cd = ATTACK_CD
-            out = resolve_attack(f.combat, target.combat, rng)
-            if out['hit'] and not target.alive:
-                target_died = t
-                kill_times.append(target_died)
-                f.kills += 1
-                f.combat.gain_skill_point(1)
-                f.combat.spend_skill('power')
+            for _ in range(max(1, int(getattr(f.combat, 'attacks_per_turn', 1)))):
+                target = _nearest(f, fighters)
+                if target is None:
+                    break
+                out = resolve_attack(f.combat, target.combat, rng)
+                if out['hit'] and not target.alive:
+                    kill_times.append(t)
+                    f.kills += 1
+                    f.combat.gain_skill_point(1)
+                    f.combat.spend_skill('power')
         # 分离力（与可视化版同口径）
         alive = [f for f in fighters if f.alive]
         for i, a in enumerate(alive):

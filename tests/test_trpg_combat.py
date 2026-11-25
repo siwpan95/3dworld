@@ -92,7 +92,7 @@ def test_skill_points():
 
 def test_boss_stats():
     b = make_boss()
-    assert b.name == 'Orc Warchief' and b.hp == 120 and b.ac == 17
+    assert b.name == 'Orc Warchief' and b.hp == 160 and b.ac == 17
     print('  ok: 精英 Boss 数值')
 
 

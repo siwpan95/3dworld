@@ -14,7 +14,8 @@
   HP 钳制 / NdS / 怪物工厂 / 掉落确定性 / 词缀加成 / 嵌套词缀 / 波次缩放 /
   技能点 / Boss 数值）；`run_all_tests` 注册数 64→65，用例 763。
 - `Combatant.gain_skill_point/spend_skill`：power=+1 攻击、precision=+1 伤害；
-  `make_boss()` 提供 W3 精英 Boss（120 HP / AC17 / +8）。
+  `make_boss()` 提供 W3 精英 Boss（160 HP / AC17 / +9 / 单次攻击）；
+  300 场 1v6 模拟约 56% Boss / 43% 六怪。
 
 ### Notes
 

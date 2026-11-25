@@ -62,6 +62,7 @@ class Combatant:
     weapon: str = '长剑'
     damage_bonus: int = 0
     skill_points: int = 0
+    attacks_per_turn: int = 1
     max_hp: int = field(init=False)
 
     def __post_init__(self):
@@ -139,9 +140,11 @@ MONSTER_STATS = {
 }
 
 
-def make_boss():
+def make_boss(hp=160, ac=17, attack=9, attacks=1):
     """第 3 波精英 Boss（演示数值，不是 SRD 怪物）。"""
-    return Combatant('Orc Warchief', 120, 17, 8, '战斧')
+    c = Combatant('Orc Warchief', hp, ac, attack, '战斧')
+    c.attacks_per_turn = max(1, int(attacks))
+    return c
 
 
 def make_monster(mid, wave=1):
