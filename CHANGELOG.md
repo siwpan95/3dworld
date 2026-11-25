@@ -3,7 +3,7 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-## [未发版] — glTF 每实例动画
+## [未发版] — glTF 每实例动画 / 体素碰撞
 
 ### Added
 
@@ -12,6 +12,10 @@
   clip 状态/同步摆臂。零 GL，可 headless 单测。
 - `tests/test_gltf_anim.py`：5 项断言（双实例独立 / bind 恢复 / 大小写切换 /
   循环速度 / 静态 GLB 安全）；`run_all_tests` 注册数 62→63。
+- `world3d/logic/voxel_collision.py`：体素世界球体碰撞（复用
+  `physics3d.sphere_aabb`）+ 分轴滑动 + 子步防穿透；供 3D 洞穴玩家/怪物移动。
+- `tests/test_voxel_collision.py`：7 项断言（空世界 / 墙阻挡 / 沿墙滑动 /
+  地面支撑 / 越界实心 / 子步防穿透 / 确定性）；`run_all_tests` 注册数 63→64。
 
 ### Notes
 
