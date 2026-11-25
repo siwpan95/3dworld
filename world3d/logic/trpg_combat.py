@@ -137,6 +137,7 @@ MONSTER_STATS = {
     'orc_champion': ('Orc Warband Champion', 30, 15, 5, '战斧'),
     'tomb_mummy': ('Tomb Mummy', 20, 12, 3, '战锤'),
     'werewolf_captain': ('Werewolf Captain', 22, 13, 4, '匕首'),
+    'night_witch': ('Night Witch', 16, 12, 3, '短剑'),
 }
 
 
