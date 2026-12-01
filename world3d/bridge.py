@@ -36,6 +36,10 @@ BRIDGE_VERSION = "1.0.0"
 SUPPORTED_CONTRACTS = {
     "terrain_sink": ">=1.0,<2.0",
     "render_sink": ">=1.0,<2.0",
+    #: v0.1.2 起（随组合仓 backroom 底座迁移）：引擎核心件接缝 ——
+    #  FSM / Bus / AABB / resolve_axis 的 headless 转发 + GL 工厂表，
+    #  由组合仓 tdworld 桥（TdworldBridge）实现方法，本仓声明能力来源。
+    "engine_core_source": ">=1.0,<2.0",
 }
 
 
