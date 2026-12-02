@@ -3,6 +3,44 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [Unreleased]
+
+> 从 HE3D-Cpp（同组织 XINGJI Studio、MIT、CPU 软件光栅化器）的三点可迁移物
+> 中各推进了一步。版本号等下次发版再动。
+
+### Added
+
+- **`logic/softraster.py` —— CPU 软件光栅化夹具路径**（零 GL，纯 numpy）。
+  四个正确性口径都有测试钉住：
+  - **top-left 填充规则 + 1/16 子像素整数格**：两个三角形拼成的四边形**恰好**
+    覆盖 100×100=10000 像素且交集为空（`test_quad_covers_exactly_the_projected_rect_once`）；
+  - **1/w 深度**：z=-10 处深度为 0.1；换绘制顺序结果逐字节一致；
+  - **透视校正 UV**：地板竖条纹在远处必须更密（线性插值会等距，这是判据）；
+  - **近平面裁剪**：跨相机平面的三角形仍可见且无 NaN。
+  定位是**夹具/基线像素源**，不是渲染后端；边界与扩展条件见
+  `docs/P4-1_软件渲染夹具路径_设计.md`。
+- **FXAA**（`engine/shaders.py` 的 `FXAA_FRAG` + `postfx` 的 LDR 中间目标）。
+  放在 tone-map 之后（比较感知亮度，HDR 上做会过度模糊）。默认**关闭**：
+  默认画面一变，既有截图与像素基线会全线漂移。
+  量化判据（`tests/test_postfx_fxaa.py`，128×128 对角硬边，本机实测）：
+  相邻跳变 **231 → 143**、中间灰像素 **0 → 135**、4 邻域全同的 **15625 个
+  平坦像素逐字节不变**——最后一条证明它不是"全局模糊"。
+- **`docs/P4-2_凸包与凸分解_立项.md`**：凸包/凸分解的缺口证据、四个候选方案
+  （scipy quickhull / 自研 quickhull / 递归切分 / OBB 收紧）、五条验收判据、
+  与接触求解器的耦合风险、四个触发条件。**立项不排期**。
+  附记：高度场碰撞体（`HeightFieldCollider`）是比凸分解更小且更该先做的缺口。
+
+### Changed
+
+- README 新增「两条渲染路径（2026-12-02）」章节：GPU 主路径 vs 软件夹具路径的
+  分工、共用什么、不共用什么，以及"软件路径不许当第二渲染后端"的判据。
+
+### Tests
+
+- 新增 `tests/test_softraster.py`（12 项，零 GL）与 `tests/test_postfx_fxaa.py`
+  （3 项，无 GL 时 SKIP），均已接入 `scripts/run_all_tests.py`。
+- 全量回归：**69/69 模块，794 项用例**。
+
 ## [0.10.0] - 2026-12-02
 
 > 叠层/字幕收敛：把"三份 HUD、一份字幕"合并成「一个机制 + 一个纯逻辑核心」。

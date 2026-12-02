@@ -63,6 +63,8 @@ MODULES = [
     ('tests.test_ca', 'ALL_CA_TESTS_PASSED', '元胞自动机 141 规则（cellular_automaton 转借）'),
     ('tests.test_curves', 'ALL_CURVES_TESTS_PASSED', '曲线库 bezier/catmull（自研）'),
     ('tests.test_overlay', 'ALL_OVERLAY_TESTS_PASSED', '叠层/字幕 + HUD 单一定义（自研）'),
+    ('tests.test_softraster', 'ALL_SOFTRASTER_TESTS_PASSED', '软件光栅化夹具（填充规则/1-w 深度/透视校正/裁剪，零 GL）'),
+    ('tests.test_postfx_fxaa', 'ALL_POSTFX_FXAA_TESTS_PASSED', 'FXAA 端到端（边缘摊开 + 平坦区不变）'),
     ('tests.test_physics3d', 'ALL_PHYSICS3D_TESTS_PASSED', '3D 物理 碰撞/扫掠/积分（自研）'),
     ('tests.test_lsystem', 'ALL_LSYSTEM_TESTS_PASSED', 'L-Systems 林氏系统（自研）'),
     ('tests.test_wfc', 'ALL_WFC_TESTS_PASSED', 'WFC 波函数坍缩（自研）'),

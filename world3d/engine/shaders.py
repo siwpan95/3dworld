@@ -1386,6 +1386,65 @@ void main() {
 }'''
 
 
+# FXAA —— 显示空间抗锯齿（Timothy Lottes 的 FXAA 3.11 "console" 变体）。
+#
+# 为什么放在 tone-map 之后：它比较的是**感知亮度**，必须在显示空间（LDR）做；
+# 在 HDR 上做会把高光边缘当成"巨大对比"从而过度模糊。
+#
+# 算法四步（与公开实现一致，2026-12-02 调研核对）：
+#   1. 取 3×3 邻域亮度算 lMin/lMax 与对比度，低于阈值直接返回中心（省 8 次采样）；
+#   2. 用四个对角亮度差估**等值线方向** dir（不是梯度方向）；
+#   3. dir 量化到 1/8 texel，沿边缘做 1/3+2/3 两点平均（rgbA）；
+#   4. 再取 ±0.5 texel 做四点半宽平均（rgbB）；rgbB 超出 lMin/lMax 说明越界，退回 rgbA。
+#
+# 刻意不做：8 次迭代的边缘搜索（质量版）、亚像素细节保护。夹具/演示要的是
+# "边缘不刺眼"而不是"锐度最大化"，迭代越少越容易复现。
+FXAA_FRAG = '''#version 330 core
+in vec2 vNdc;
+out vec4 outColor;
+uniform sampler2D uTex;
+uniform vec2  uTexel;
+uniform float uThreshold;   // 0.0~0.2；0.063 是 FXAA 默认，0.031 更锐
+
+float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+
+vec3 fetch(vec2 uv) { return texture(uTex, clamp(uv, vec2(0.0), vec2(1.0))).rgb; }
+
+void main() {
+    vec2 uv = vNdc * 0.5 + 0.5;
+    vec3 rgbM = fetch(uv);
+    float lM = luma(rgbM);
+
+    float lNW = luma(fetch(uv + vec2(-1.0, -1.0) * uTexel));
+    float lNE = luma(fetch(uv + vec2( 1.0, -1.0) * uTexel));
+    float lSW = luma(fetch(uv + vec2(-1.0,  1.0) * uTexel));
+    float lSE = luma(fetch(uv + vec2( 1.0,  1.0) * uTexel));
+
+    float lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE)));
+    float lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
+
+    if (lMax - lMin < max(uThreshold * lMax, 1.0 / 255.0)) {
+        outColor = vec4(rgbM, 1.0);
+        return;
+    }
+
+    vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)),
+                     ((lNW + lSW) - (lNE + lSE)));
+
+    float dirReduce = max((lNW + lNE + lSW + lSE) * 0.25 * (1.0 / 8.0), 1.0 / 128.0);
+    float rcpMin = 1.0 / (min(abs(dir.x), abs(dir.y)) + dirReduce);
+    dir = clamp(dir * rcpMin, vec2(-8.0), vec2(8.0)) * uTexel;
+
+    vec3 rgbA = 0.5 * (fetch(uv + dir * (1.0 / 3.0 - 0.5)) +
+                       fetch(uv + dir * (2.0 / 3.0 - 0.5)));
+    vec3 rgbB = rgbA * 0.5 + 0.25 * (fetch(uv - dir * 0.5) +
+                                     fetch(uv + dir * 0.5));
+
+    float lB = luma(rgbB);
+    outColor = vec4((lB < lMin || lB > lMax) ? rgbA : rgbB, 1.0);
+}'''
+
+
 # ------------------------------------------------------------------ 工厂 --
 SOURCES = {
     'pbr': (PBR_VERT, PBR_FRAG),
@@ -1407,6 +1466,7 @@ SOURCES = {
     'bloom_down': (FULLSCREEN_VERT, BLOOM_DOWN_FRAG),
     'bloom_up': (FULLSCREEN_VERT, BLOOM_UP_FRAG),
     'composite': (FULLSCREEN_VERT, COMPOSITE_FRAG),
+    'fxaa': (FULLSCREEN_VERT, FXAA_FRAG),
     'debug': (FULLSCREEN_VERT, DEBUG_FRAG),
     'particles': (PARTICLES_VERT, PARTICLES_FRAG),
     'tunnel': (TUNNEL_VERT, TUNNEL_FRAG),

@@ -69,6 +69,11 @@ class PostSettings:
         self.ssao_bias = 0.05
         self.ssao_intensity = 1.6
         self.ssao_strength = 0.85        # AO 的实际生效比例（1=AO 全权）
+        # FXAA（显示空间抗锯齿）。**默认关**：默认画面一变，既有截图/基线会全线
+        # 漂移；要开就在 demo 或 config 里显式打开（toggle('fxaa') 也行）。
+        # threshold 越小越锐、越容易留下没处理干净的边缘；0.063 是 FXAA 默认值。
+        self.fxaa_enabled = False
+        self.fxaa_threshold = 0.063
         # 调试视图：0=最终 1=AO 2=Bloom
         self.debug = 0
 
@@ -155,6 +160,26 @@ class PostChain:
                 pass
         self.bloom_levels_tex = []
         self.bloom_up_tex = []
+        ldr = getattr(self, 'ldr_target', None)
+        if ldr is not None:
+            try:
+                ldr.delete()
+            except Exception:
+                pass
+            self.ldr_target = None
+
+    def _ensure_ldr(self):
+        """FXAA 需要的 LDR 全尺寸目标（按需分配；关着 FXAA 就不占显存）。"""
+        t = getattr(self, 'ldr_target', None)
+        if t is None or t.width != self.width or t.height != self.height:
+            if t is not None:
+                try:
+                    t.delete()
+                except Exception:
+                    pass
+            self.ldr_target = RenderTarget(self.width, self.height,
+                                           color_count=1, depth=False)
+        return self.ldr_target
 
     # ---- SSAO ----
     def render_ssao(self, normal_depth_tex, projection, inv_projection):
@@ -378,10 +403,18 @@ void main() {
 
     # ---- 合成 ----
     def composite(self, scene_tex, width, height, bloom_tex=None, ao_tex=None):
-        """合成到屏幕（调用前确保已切到默认帧缓冲）。"""
+        """合成到屏幕；``fxaa_enabled`` 时先合成到 LDR 目标，再过一遍 FXAA。
+
+        为什么要多一个目标：FXAA 必须读"整帧已 tone-map 的 LDR 结果"，
+        而 composite 原本直接写屏幕——屏幕是只写的，读不回来。
+        """
         s = self.settings
         prog = get('composite')
-        bind_screen(width, height)
+        use_fxaa = bool(getattr(s, 'fxaa_enabled', False))
+        if use_fxaa:
+            self._ensure_ldr().bind()
+        else:
+            bind_screen(width, height)
         glDisable(GL_DEPTH_TEST)
         prog.use()
         bind_texture(0, scene_tex)
@@ -397,6 +430,17 @@ void main() {
         prog['uToneMap'] = s.tone_map
         prog['uDebug'] = s.debug
         self.quad.draw(prog)
+
+        if use_fxaa:
+            self.ldr_target.unbind()
+            bind_screen(width, height)
+            fx = get('fxaa')
+            fx.use()
+            bind_texture(0, self.ldr_target.color[0])
+            fx['uTex'] = 0
+            fx['uTexel'] = (1.0 / max(1, width), 1.0 / max(1, height))
+            fx['uThreshold'] = float(getattr(s, 'fxaa_threshold', 0.063))
+            self.quad.draw(fx)
         glEnable(GL_DEPTH_TEST)
 
 
