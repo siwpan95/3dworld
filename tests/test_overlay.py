@@ -214,6 +214,41 @@ def test_presentation_hud_draws_with_gl():
         win.close()
 
 
+def test_presentation_hud_requires_depth_test_off():
+    """深度测试开着画 HUD：字幕会被地形掏空，这是 D3 的可执行判据。"""
+    try:
+        from tests._glctx import NoGL, gl_window
+        win = gl_window(160, 120)
+    except Exception as e:                 # noqa: BLE001
+        print(f'  SKIP: 无可用 GL（{e}）')
+        return
+    try:
+        from pyglet.gl import GL_DEPTH_TEST, glDisable, glEnable
+
+        from world3d.presentation.hud import Hud
+
+        win.switch_to()
+        hud = Hud(acts=[(0.0, '幕一')], help_text='帮助')
+        hud.layout(160, 120)
+
+        glEnable(GL_DEPTH_TEST)
+        try:
+            hud.draw()
+        except RuntimeError as exc:
+            assert '深度测试' in str(exc), exc
+        else:
+            raise AssertionError('开着深度测试画 HUD 应当抛错')
+
+        glDisable(GL_DEPTH_TEST)
+        hud.draw()                          # 关掉后必须放行
+
+        glEnable(GL_DEPTH_TEST)
+        hud.draw(check_gl_state=False)      # 显式跳过（确有需要时）
+        glDisable(GL_DEPTH_TEST)
+    finally:
+        win.close()
+
+
 def main() -> int:
     tests = [
         test_smoothstep_shape,
@@ -232,6 +267,7 @@ def main() -> int:
         test_hud_has_single_definition,
         test_hud_exposes_perf_and_opacity,
         test_presentation_hud_draws_with_gl,
+        test_presentation_hud_requires_depth_test_off,
     ]
     failed = []
     for t in tests:

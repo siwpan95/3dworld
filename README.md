@@ -445,10 +445,10 @@ python -m tests.test_texture       贴图管线：sRGB 精确式/往返 + 颜色
 python -m tests.test_film          声明式成片剪辑 film.html：计划顺序→累计 at + 逐字节确定性 + overrides 套回 + 重叠/悬空拦截（8 项，零 GL）
 python -m tests.test_shot_path     截图落点：docs/ 前缀重定向 + 绝对路径原样 + 两套骨架（DemoApp/EngineApp）同语义（2 项，零 GL）
 python -m tests.test_camera_look_at 相机朝向：FlyCamera.look_at 四向/斜向反解 + target 镜像 + Shot target 通道端到端（5 项，零 GL）
-python -m tests.test_overlay        叠层/字幕：Card 曲线端点与单调性 / 时间轴按 order+加入序排序 / 幕表→卡片组 / HUD 单一定义（is 断言）/ 真开 GL 画一帧（16 项）
-python -m tests.test_softraster     软件光栅化夹具：top-left 填充规则恰好覆盖 10000 像素且交集为空 / 1-w 深度 / 透视校正 UV（远处条纹更密）/ 近平面裁剪 / 逐位确定性（12 项，零 GL）
+python -m tests.test_overlay        叠层/字幕：Card 曲线端点与单调性 / 时间轴按 order+加入序排序 / 幕表→卡片组 / HUD 单一定义（is 断言）/ 真开 GL 画一帧 / 深度测试未关时 draw() 抛错（17 项）
+python -m tests.test_softraster     软件光栅化夹具：top-left 填充规则恰好覆盖 10000 像素且交集为空 / 1-w 深度 / 透视校正 UV（远处条纹更密）/ 近平面裁剪 / 逐位确定性 / 预算闸门（16 项，零 GL）
 python -m tests.test_postfx_fxaa    FXAA 端到端：相邻跳变 231→143 / 中间灰 0→135 / 4 邻域全同的平坦像素逐字节不变 / 默认关闭 + 着色器注册（3 项，无 GL 则 SKIP）
-python -m tests.test_terrain_collision 地形碰撞：与 geometry.heightfield 的可见网格逐点一致 / 面法线对照 / 崖面接触 / 沉地推上 / 射线跨格 / 与 PhysicsWorld 接缝（22 项，零 GL）
+python -m tests.test_terrain_collision 地形碰撞：与 geometry.heightfield 的可见网格逐点一致 / 面法线对照 / 崖面接触 / 沉地推上 / 射线跨格 / 保守推进不漏不报晚 / 与 PhysicsWorld 接缝（26 项，零 GL）
 python -m tests.test_water            Gerstner 水面：12 槽位打包 + kd 数学(2π/λ,√gk) + 网格自洽（5 项，零 GL）
 python -m tests.test_special          专用渲染节点：注册 / 未知 kind 返回 False / 惰性 import / params 副本（5 项，零 GL）
 python -m tests.test_lights           点光源：Scene.point_lights / 4 盏截断 / 二元三元组兼容 / 默认半径（5 项，零 GL）

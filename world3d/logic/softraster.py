@@ -31,11 +31,47 @@ from __future__ import annotations
 import numpy as np
 
 __all__ = ["Framebuffer", "perspective", "look_at", "transform", "render_mesh",
-           "SUBPIXEL"]
+           "SoftRasterBudgetError", "MAX_PIXELS", "MAX_TRIANGLES", "SUBPIXEL"]
 
 #: 子像素精度（1/16 像素）。边界判定用整数算，浮点会在共享边上抖。
 SUBPIXEL = 16
 _EPS = 1e-6
+
+# ---------------------------------------------------------------- 预算 --
+# 「这不是渲染后端」如果只写在 docstring 里，等于没写（见
+# superengine/docs/quality/约束可执行口径.md）。这里把它变成**会抛错的预算**：
+# 一旦有人拿它去画真实场景，立刻报错而不是让他等 30 秒再纳闷为什么这么慢。
+#
+# 阈值来自实测（本机 @SIWPAN，纯 Python + numpy，2026-12-02）：
+#
+#   320x240 /    2 三角   8 ms      640x480 / 968 三角   452 ms
+#   320x240 /  128 三角  85 ms     1280x720 / 968 三角  1035 ms
+#   320x240 /  968 三角 685 ms     320x240 / 4050 三角  3067 ms
+#
+# 也就是 **~0.7 ms/三角面**，且与分辨率基本无关（逐三角形的 numpy 小数组
+# 开销主导）。预算取夹具的 10~40 倍余量，且不超过 ~3 秒。
+MAX_PIXELS = 1920 * 1080
+MAX_TRIANGLES = 4096
+
+
+class SoftRasterBudgetError(RuntimeError):
+    """超出夹具预算：说明有人把这条路径当渲染后端用了。"""
+
+
+def _check_budget(fb: "Framebuffer", n_tris: int) -> None:
+    px = fb.width * fb.height
+    if px > MAX_PIXELS:
+        raise SoftRasterBudgetError(
+            f'软光栅夹具：帧缓冲 {fb.width}x{fb.height} = {px} 像素，'
+            f'超过上限 {MAX_PIXELS}（1920x1080）。'
+            f'这条路径是**测试夹具与像素基线**，不是渲染后端——成片请走 GPU 路径'
+            f'（engine/renderer.py + engine/postfx.py）。')
+    if n_tris > MAX_TRIANGLES:
+        raise SoftRasterBudgetError(
+            f'软光栅夹具：{n_tris} 个三角面，超过上限 {MAX_TRIANGLES}。'
+            f'实测约 0.7 ms/三角面（纯 Python），{n_tris} 面要 '
+            f'{n_tris * 0.7 / 1000:.1f} 秒——这不是夹具该干的事。'
+            f'成片请走 GPU 路径。')
 
 
 # --------------------------------------------------------------------------
@@ -170,14 +206,21 @@ def _sample_texture(tex: np.ndarray, u: np.ndarray, v: np.ndarray,
 def render_mesh(fb: Framebuffer, positions, triangles, *, view_proj,
                 uvs=None, texture=None, color=(0.85, 0.85, 0.9),
                 light_dir=None, ambient: float = 0.25,
-                two_sided: bool = True, wrap: bool = True) -> int:
+                two_sided: bool = True, wrap: bool = True,
+                budget: bool = True) -> int:
     """把三角网格光栅化进 ``fb``，返回通过深度测试并写入的像素数。
 
     ``light_dir`` 给定时按**世界空间面法线**做 Lambert（``two_sided`` 取绝对值，
     用于薄片/地形这类双面几何）。夹具不做逐顶点平滑，见模块 docstring 的定位。
+
+    ``budget=True``（默认）会在超预算时抛 ``SoftRasterBudgetError``——这是
+    "不是渲染后端"这条约束的**可执行形态**。真要做大图（例如一次性生成大尺寸
+    基线），显式传 ``budget=False`` 并在调用处说明原因。
     """
     pos = np.asarray(positions, dtype=np.float64).reshape(-1, 3)
     tris = np.asarray(triangles, dtype=np.int64).reshape(-1, 3)
+    if budget:
+        _check_budget(fb, int(tris.shape[0]))
     if tris.size and (tris.min() < 0 or tris.max() >= pos.shape[0]):
         raise IndexError("triangles 引用了不存在的顶点")
     uv = None if uvs is None else np.asarray(uvs, dtype=np.float64).reshape(-1, 2)

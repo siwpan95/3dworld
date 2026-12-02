@@ -97,5 +97,26 @@ class Hud:
         self.lbl_subtitle.color = _with_alpha(COL_SUBTITLE, self._alpha * 0.95)
         self.lbl_title.visible = self.lbl_subtitle.visible = self._alpha > 1.0
 
-    def draw(self):
+    def draw(self, *, check_gl_state=True):
+        """绘制。``check_gl_state`` 为真时**断言深度测试已关闭**。
+
+        为什么查这个：本模块要求调用方先切正交投影、关深度测试
+        （``WorldRenderer.begin_ui()`` / ``KKRenderer.begin_ui()`` 都做了）。
+        忘了关的后果是字幕被地形"掏空"、或某些相机角度才闪烁——属于最难排查的
+        那一类。深度状态能用 ``glIsEnabled`` 廉价查询，所以把它变成硬检查。
+
+        查不到的残留：**投影矩阵**。GL 3.3 core 没有矩阵栈可读，正交投影靠
+        uniform 传入，无法在这里验证——这部分仍由调用方负责（债务台账 D3 已收窄）。
+        """
+        if not getattr(self, 'visible', True):
+            return
+        if check_gl_state:
+            from pyglet.gl import GL_DEPTH_TEST, glIsEnabled
+            if glIsEnabled(GL_DEPTH_TEST):
+                raise RuntimeError(
+                    'presentation/hud.py 要求调用方先关深度测试'
+                    '（WorldRenderer.begin_ui() / KKRenderer.begin_ui() 会做）。'
+                    '当前 GL_DEPTH_TEST 仍为开启——3D 场景写下的深度会剔除 UI 的 '
+                    'z=0 片元，表现为字幕被地形掏空。'
+                    '确需在开深度的情况下画，请显式传 check_gl_state=False。')
         self.batch.draw()

@@ -228,6 +228,62 @@ def test_sweep_returns_none_when_far_or_still():
     assert hf.sweep_sphere((1.5, 0.2, 1.5), 0.5, (0.0, 0.0, 0.0), dt=0.1) is None
 
 
+def test_sweep_reports_exact_time_of_impact():
+    """平地垂直下落：接触时刻有解析解，扫掠必须给出它（不是"帧末"）。"""
+    hf = HeightFieldCollider(_flat(n=16), tile=(1.0, 1.0))
+    r, vy, dt = 0.5, -20.0, 1.0 / 60.0
+    y0 = 0.8                                   # 触地条件 y = r
+    want_t = (y0 - r) / abs(vy) / dt           # = 0.9
+    res = hf.sweep_sphere((3.5, y0, 3.5), r, (0.0, vy, 0.0), dt)
+    assert res is not None
+    assert abs(res[0] - want_t) < 0.02, f'期望 {want_t:.4f}，得到 {res[0]:.4f}'
+
+
+def test_sweep_does_not_tunnel_through_thin_ridge():
+    """1 格宽窄脊 + 625 m/帧：旧子步实现在这里**直接漏掉**（射线证明路径穿过）。
+
+    这是换用保守推进的直接理由——不是"理论上更好"，是实测真漏。
+    """
+    heights = [[0.0] * 8 for _ in range(8)]
+    for r in range(8):
+        heights[r][4] = 1.0                    # x=4 一列抬到 1.0
+    hf = HeightFieldCollider(heights, tile=(1.0, 1.0))
+    center = (2.0, 1.0, 4.5)                   # 球心与脊顶同高，r=0.2 必碰
+    speed, dt = 37500.0, 1.0 / 60.0            # 位移 625 m/帧
+    ray = hf.raycast(center, (1.0, 0.0, 0.0), max_t=speed * dt)
+    assert ray is not None, '前提：路径确实穿过窄脊'
+    res = hf.sweep_sphere(center, 0.2, (speed, 0.0, 0.0), dt)
+    assert res is not None, '高速穿过窄脊时漏检（这正是旧实现的缺陷）'
+    assert 0.0 < res[0] < 0.1, res
+
+
+def test_sweep_tangential_flight_has_no_phantom_contact():
+    """贴地高速平行飞掠：永不接触，不许因为迭代耗尽而报"幽灵接触"。
+
+    这是保守推进第一版的真实缺陷：只有 ``d/|v|`` 步长时，近平行运动的空步长
+    会耗光迭代预算，最后吐出一个不存在的接触。修法是几何剔除（可证明的早退）。
+    """
+    hf = HeightFieldCollider(_flat(n=16), tile=(1.0, 1.0))
+    for speed in (30.0, 3000.0, 300000.0):
+        res = hf.sweep_sphere((-0.5, 0.6, 8.0), 0.5, (speed, 0.0, 0.0), 1.0 / 60.0)
+        assert res is None, f'速度 {speed} 时报了幽灵接触：{res}'
+
+
+def test_sweep_geometric_rejection_costs_zero_queries():
+    """几何剔除生效时应当**一次**距离查询都不做（可证明不碰）。"""
+    class Counting(HeightFieldCollider):
+        n = 0
+
+        def distance_to(self, *a, **k):
+            type(self).n += 1
+            return super().distance_to(*a, **k)
+
+    hf = Counting(_flat(n=16), tile=(1.0, 1.0))
+    type(hf).n = 0
+    assert hf.sweep_sphere((0.0, 50.0, 8.0), 0.5, (3000.0, 0.0, 0.0), 1 / 60.0) is None
+    assert type(hf).n == 0, f'本可剔除却做了 {type(hf).n} 次距离查询'
+
+
 # ---------------------------------------------------------------- 健壮性
 def test_invalid_inputs_rejected():
     for bad in ([[0.0]], [[0.0, 0.0], [0.0]], []):
@@ -302,6 +358,10 @@ def main() -> int:
         test_raycast_zero_direction_raises,
         test_sweep_sphere_detects_falling_hit,
         test_sweep_returns_none_when_far_or_still,
+        test_sweep_reports_exact_time_of_impact,
+        test_sweep_does_not_tunnel_through_thin_ridge,
+        test_sweep_tangential_flight_has_no_phantom_contact,
+        test_sweep_geometric_rejection_costs_zero_queries,
         test_invalid_inputs_rejected,
         test_queries_are_pure_and_repeatable,
         test_physicsworld_steps_body_onto_heightfield,

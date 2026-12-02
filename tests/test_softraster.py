@@ -190,6 +190,61 @@ def test_degenerate_and_empty_inputs():
 
 
 # ---------------------------------------------------------------- 确定性
+# ---------------------------------------------------------------- 预算（D1）
+def test_budget_rejects_too_many_triangles():
+    """「不是渲染后端」的可执行形态：超预算直接抛，而不是让人等 30 秒。"""
+    from world3d.logic.softraster import (MAX_TRIANGLES, SoftRasterBudgetError)
+
+    fb = Framebuffer(64, 64)
+    pos = np.zeros((8, 3))
+    tris = np.zeros((MAX_TRIANGLES + 1, 3), dtype=np.int64)
+    try:
+        render_mesh(fb, pos, tris, view_proj=_camera())
+    except SoftRasterBudgetError as exc:
+        assert '渲染后端' in str(exc) or 'GPU 路径' in str(exc), exc
+    else:
+        raise AssertionError(f'{MAX_TRIANGLES + 1} 个三角面应触发预算错误')
+
+
+def test_budget_rejects_oversized_framebuffer():
+    from world3d.logic.softraster import MAX_PIXELS, SoftRasterBudgetError
+
+    fb = Framebuffer(MAX_PIXELS // 1080 + 1, 1080)     # 刚超过上限一行像素
+    try:
+        render_mesh(fb, np.zeros((3, 3)), np.zeros((1, 3), dtype=np.int64),
+                    view_proj=_camera())
+    except SoftRasterBudgetError as exc:
+        assert '帧缓冲' in str(exc), exc
+    else:
+        raise AssertionError('超尺寸帧缓冲应触发预算错误')
+
+
+def test_budget_allows_fixture_scale():
+    """夹具规模（200 三角面 / 320x240）必须放行，否则这道闸门就是纯找麻烦。"""
+    n = 10
+    xs, zs = np.meshgrid(np.linspace(-3, 3, n + 1), np.linspace(-3, 3, n + 1))
+    pos = np.stack([xs.ravel(), np.zeros((n + 1) ** 2), zs.ravel()], axis=1)
+    tris = []
+    for i in range(n):
+        for j in range(n):
+            a = i * (n + 1) + j
+            tris.append((a, a + 1, a + n + 2))
+            tris.append((a, a + n + 2, a + n + 1))
+    fb = Framebuffer(320, 240)
+    view = look_at((0.0, 5.0, 7.0), (0.0, 0.0, 0.0))
+    vp = perspective(50.0, 320 / 240, 0.1, 100.0) @ view
+    drawn = render_mesh(fb, pos, np.array(tris, dtype=np.int64), view_proj=vp)
+    assert drawn > 0 and fb.coverage() > 0
+
+
+def test_budget_can_be_bypassed_explicitly():
+    """真有正当需求时显式关掉预算——但必须写出来，不能默默超。"""
+    fb = Framebuffer(1921, 1080)
+    p, tris = _quad(-10.0, half=1.0)
+    render_mesh(fb, p, tris, view_proj=_camera(), budget=False)
+    assert fb.coverage() > 0
+
+
 def test_render_is_byte_deterministic():
     vp = _camera()
     p, tris = _quad(-10.0)
@@ -227,6 +282,10 @@ def main() -> int:
         test_near_plane_clipping_avoids_nan,
         test_triangle_fully_behind_camera_draws_nothing,
         test_degenerate_and_empty_inputs,
+        test_budget_rejects_too_many_triangles,
+        test_budget_rejects_oversized_framebuffer,
+        test_budget_allows_fixture_scale,
+        test_budget_can_be_bypassed_explicitly,
         test_render_is_byte_deterministic,
         test_lighting_darkens_backface_consistently,
     ]
