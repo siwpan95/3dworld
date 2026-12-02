@@ -3,7 +3,7 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-## [Unreleased]
+## [0.11.0] - 2026-12-02
 
 > 从 HE3D-Cpp（同组织 XINGJI Studio、MIT、CPU 软件光栅化器）的三点可迁移物
 > 中各推进了一步；随后把 P4-2a（地形碰撞）做掉。版本号等下次发版再动。
@@ -22,6 +22,16 @@
 - **`PhysicsWorld.attach_heightfield()`**：可选地形，默认 `None` —— 既有 demo 的
   落脚点不受影响。盒体按底面 3×3 采样推回地表之上，并消掉速度里扎进地表的法向
   分量（沿坡滑动）。`ground_height()` 现在同时考虑静态 AABB 与地形，取较高的面。
+- **`physics/jolt_lite.py` 的 `HeightFieldShape`**：把地形接进 GJK/EPA 的 Shape 体系。
+  - **它不进 GJK**：支撑函数只对凸体有定义，喂进去实际解的是"高度场的凸包"——
+    看着像碰上、其实差很远。`local_support` 直接抛 `TypeError`，接触走专用分支。
+  - `manifold()` 只返回**最深**的一个接触（旧签名不变）；新增 `manifolds()` 返回列表，
+    `World.step` 改用它 —— 单点撑不住盒底，盒子会绕接触点转。
+  - 接触点按**形状**给规范采样，而不是统一的 26 方向支撑采样：后者在平地上角/边中点/
+    面心穿透深度相同，去重后可能留下偏心组合，实测让盒子 600 帧自旋 115°。
+    现在是：球走 `sphere_contact`（精确，含崖面）、胶囊沿轴采样、盒取 **8 个角**、
+    其他形状才退回支撑采样。
+  - `RigidBody.aabb()` 对地形返回整块包围盒（含高度范围），供宽相剪枝。
 - **`logic/softraster.py` —— CPU 软件光栅化夹具路径**（零 GL，纯 numpy）。
   四个正确性口径都有测试钉住：
   - **top-left 填充规则 + 1/16 子像素整数格**：两个三角形拼成的四边形**恰好**
@@ -51,9 +61,12 @@
 - 新增 `tests/test_terrain_collision.py`（22 项）：与可见网格逐点一致、面法线对照、
   线性斜坡双线性精确性、非方格、崖面接触、沉地推上、射线跨格、扫掠，以及与
   `PhysicsWorld` 的落地/`ground_height` 接缝。
+- `tests/test_jolt_lite.py` 17 → 26 项：新增 `HeightFieldShape` 的支撑函数拒绝、
+  包围盒范围、多接触（≥2）、球接触深度、块外无接触、球落地、盒落地不翻倒、
+  带地形模拟的逐位确定性。
 - 新增 `tests/test_softraster.py`（12 项，零 GL）与 `tests/test_postfx_fxaa.py`
   （3 项，无 GL 时 SKIP），均已接入 `scripts/run_all_tests.py`。
-- 全量回归：**70/70 模块，816 项用例**。
+- 全量回归：**70/70 模块，825 项用例**。
 - 端到端实测（本机）：9 个盒体从 8m 高落到起伏地形，全部 `on_ground`，底面与地表
   偏差 0.05~0.23 m（偏差来自「盒体不旋转、按最高采样点竖直推起」，坡度越大越明显，
   取舍已写在 `_resolve_heightfield` 的 docstring 里）。
