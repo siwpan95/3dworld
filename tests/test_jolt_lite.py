@@ -339,6 +339,62 @@ def test_heightfield_shape_requires_collider():
         raise AssertionError('应要求 HeightFieldCollider')
 
 
+def test_heightfield_body_must_be_static():
+    """地形挂到动态体上：接触会随体移动而错位，必须在构造期就炸。"""
+    hf = _flat_terrain()
+    try:
+        RigidBody(HeightFieldShape(hf), mass=1.0)        # is_static 默认 False
+    except TypeError as exc:
+        assert '静态' in str(exc), exc
+    else:
+        raise AssertionError('地形挂到动态体上应抛 TypeError')
+
+
+def test_heightfield_body_must_be_identity_transform():
+    """位移/旋转都会让"世界坐标直读"的碰撞错位，构造期拦下。"""
+    hf = _flat_terrain()
+    cases = (
+        {'pos': (1.0, 0.0, 0.0)},
+        {'pos': (0.0, 0.5, 0.0)},
+        {'quat': _q_from_axis_angle(np.array([0.0, 1.0, 0.0]), 0.3)},
+    )
+    for kw in cases:
+        try:
+            RigidBody(HeightFieldShape(hf), is_static=True, **kw)
+        except ValueError as exc:
+            assert '单位变换' in str(exc), exc
+        else:
+            raise AssertionError(f'非单位变换应抛 ValueError：{kw}')
+    # 严格单位变换必须放行
+    RigidBody(HeightFieldShape(hf), is_static=True, pos=(0.0, 0.0, 0.0))
+
+
+def test_heightfield_moved_after_construction_is_caught():
+    """构造期过后再改 xf：取包围盒时（宽相每帧都调）必须炸，而不是静默错位。"""
+    hf = _flat_terrain()
+    body = RigidBody(HeightFieldShape(hf), is_static=True)
+    body.xf.pos = np.array([3.0, 0.0, 0.0])
+    try:
+        body.aabb()
+    except ValueError as exc:
+        assert '单位变换' in str(exc), exc
+    else:
+        raise AssertionError('构造后移动地形应在取包围盒时被拦下')
+
+
+def test_heightfield_world_add_rejects_flipped_static_flag():
+    """绕过构造期把 is_static 改成 False，装配期仍要拦下。"""
+    hf = _flat_terrain()
+    body = RigidBody(HeightFieldShape(hf), is_static=True)
+    body.is_static = False
+    try:
+        World().add(body)
+    except TypeError:
+        pass
+    else:
+        raise AssertionError('装配期应拦下被改成动态的地形体')
+
+
 def test_heightfield_aabb_covers_patch_and_height_range():
     hf = _flat_terrain(h=0.5, height=2.0)      # y = 0.5*2 = 1.0 的平面
     body = RigidBody(HeightFieldShape(hf), is_static=True)

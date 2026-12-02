@@ -3,6 +3,29 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [Unreleased]
+
+### Fixed
+
+- **`HeightFieldShape` 的地形体约束从"文档"变成"硬检查"**（2026-12-02）：
+  文档写着"必须是静态体、必须在单位变换上"，但文档拦不住任何人——而违反它的
+  后果是**静默错位**（接触与包围盒都是世界坐标直读的，不跟随刚体变换；表现为
+  "人在地下走"），不抛异常、不报警。现在三处都查：
+
+  | 位置 | 拦什么 |
+  |---|---|
+  | `RigidBody.__init__` | 构造期：`is_static=False` 抛 `TypeError`；`pos≠0` 或带旋转抛 `ValueError` |
+  | `World.add` | 装配期：构造后被改成动态（绕过构造期）仍会拦下 |
+  | `RigidBody.aabb` | 运行期：每次取包围盒查一遍，构造后被改 `xf` 也拦得住（代价几个浮点比较） |
+
+  报错信息直接给解法：平移需求写进 `HeightFieldCollider(origin=(x, z))`，
+  而不是移刚体。
+
+### Tests
+
+- `tests/test_jolt_lite.py` 26 → **30 项**：非静态拒绝、非单位变换拒绝（位移/旋转
+  各一例 + 单位变换放行）、构造后移动在 `aabb()` 被拦、装配期拦下被翻成动态的体。
+
 ## [0.11.0] - 2026-12-02
 
 > 从 HE3D-Cpp（同组织 XINGJI Studio、MIT、CPU 软件光栅化器）的三点可迁移物

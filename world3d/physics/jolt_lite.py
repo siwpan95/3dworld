@@ -144,6 +144,34 @@ class HeightFieldShape(Shape):
         return f'HeightFieldShape({self.name}, {self.collider!r})'
 
 
+def _check_terrain_body(shape, xf, is_static, *, where):
+    """地形体的硬约束检查（构造期 / 装配期 / 每帧包围盒三处都过一遍）。
+
+    为什么要检查而不是写文档：``HeightFieldShape`` 的接触查询与包围盒都是
+    **世界坐标直读**（``collider.height_at(x, z)``、``bounds``），它不跟随刚体
+    变换。一旦有人把地形挂到动态体上、或给它加了位移/旋转，碰撞会**静默**
+    错位半个地图——这种错不会抛异常，只会表现为"人在地下走"。
+
+    平移需求应写进 ``HeightFieldCollider(origin=(x, z))``，而不是移刚体。
+    """
+    if not isinstance(shape, HeightFieldShape):
+        return
+    if not is_static:
+        raise TypeError(
+            f'{where}: HeightFieldShape 只能挂在**静态**刚体上（当前 is_static=False）。'
+            f'地形不参与积分；要移动地形请改 HeightFieldCollider 的 origin。')
+    pos = np.asarray(xf.pos, dtype=float)
+    quat = np.asarray(xf.quat, dtype=float)
+    moved = bool(np.any(np.abs(pos) > 1e-9))
+    rotated = not (abs(abs(quat[0]) - 1.0) < 1e-9 and np.linalg.norm(quat[1:]) < 1e-9)
+    if moved or rotated:
+        raise ValueError(
+            f'{where}: HeightFieldShape 要求刚体在**单位变换**上（pos≈0、无旋转），'
+            f'当前 pos={pos.tolist()} quat={quat.tolist()}。'
+            f'它的接触与包围盒是世界坐标直读的，不跟随刚体变换——'
+            f'要平移地形请用 HeightFieldCollider(origin=(x, z))。')
+
+
 def _hf_bounds(collider):
     """地形整块的 ``(min_xyz, max_xyz)``（含高度范围，供宽相用）。"""
     x0, x1, z0, z1 = collider.bounds
@@ -263,6 +291,7 @@ class RigidBody:
         self.shape = shape
         self.is_static = is_static
         self.xf = Transform(pos, quat)
+        _check_terrain_body(shape, self.xf, is_static, where='RigidBody.__init__')
         self.vel = np.asarray(vel, dtype=float).copy()
         self.ang_vel = np.asarray(ang_vel, dtype=float).copy()
         self.force = np.zeros(3)
@@ -312,6 +341,9 @@ class RigidBody:
         if isinstance(self.shape, HeightFieldShape):
             # 地形是静态锚，必须在单位变换上（见 HeightFieldShape 文档）。
             # 整块 AABB 直接给出：宽相里它天然与所有上方物体重叠，剪枝交给动态体之间做。
+            # 每次取包围盒都查一遍：构造之后被改 xf 的情况也拦得住（代价几个浮点比较）。
+            _check_terrain_body(self.shape, self.xf, self.is_static,
+                                where='RigidBody.aabb')
             lo, hi = self.shape.bounds
             return lo.copy(), hi.copy()
         # 取局部 8 角变换后的范围
@@ -767,6 +799,8 @@ class World:
         self.last_stats = {}
 
     def add(self, body):
+        # 装配期再查一次：有人可能先构造再改 is_static / xf 才 add
+        _check_terrain_body(body.shape, body.xf, body.is_static, where='World.add')
         self.bodies.append(body)
         return body
 
