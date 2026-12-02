@@ -422,7 +422,7 @@ python -m tests.test_compat         旧路径兼容层（6 项：install 前后�
 python -m tests.test_voxel_mesh     体素网格化 v2：三轴贪心合并/无内部面/逐顶点 AO/对角翻转（12 项，零 GL）
 python -m tests.test_binary_greedy  体素二进制贪心网格化：uint64 位掩码 + quadtree 全覆盖合并/精确覆盖/三轴贪心对照（13 项，零 GL）
 python -m tests.test_terrain_clipmap 几何 clipmap：嵌套 ring 网格/刚性吸附/顶点位移/层数与 annulus 拓扑（15 项，零 GL）
-python -m tests.test_jolt_lite      3D 刚体世界：GJK-EPA 穿透（四面体种子严格含原点 + 有向边 horizon 扩张）+ 顺序冲量 + warm start + Baumgarte + Coulomb 摩擦 + 回弹；胶囊/旋转盒经 GJK-EPA 兜底；**sweep-and-prune 宽相 + 岛管理 + 按 body id 定序遍历（确定性）**（核心零 GL，headless 可验证；GL 系消费方事）（17 项）
+python -m tests.test_jolt_lite      3D 刚体世界：GJK-EPA 穿透（四面体种子严格含原点 + 有向边 horizon 扩张）+ 顺序冲量 + warm start + Baumgarte + Coulomb 摩擦 + 回弹；胶囊/旋转盒经 GJK-EPA 兜底；**sweep-and-prune 宽相 + 岛管理 + 按 body id 定序遍历（确定性）**；**地形形状 `HeightFieldShape`**（非凸，不进 GJK，按形状给规范采样点产多接触，`manifolds()` 每对最多 6 点）（26 项）
 python -m tests.test_box2d_lite     2D 序列冲量 solver：warm start + Baumgarte 偏置 + Coulomb 摩擦 + OBB-OBB SAT 裁剪流形（6 项，零 GL）
 python -m tests.test_ozz_lite       骨架 FK / clip 采样 lerp+slerp / 加权混合 / 加法 clip / joint-mask 分层 / root motion / 真实蒙皮网格回放（构建骨架+clip+蒙皮矩阵+线性蒙皮，消费 gltf_lite）（12 项，零 GL）
 python -m tests.test_contact_ik     接触约束双足 IK：程序化步态 / 世界锚定 / 两连杆腿求解 / 可达钳制 / RAW 滑移与 LOCK 归零（13 项，纯 math 零 GL）

@@ -12,8 +12,8 @@ import sys
 import numpy as np
 
 from world3d.physics.jolt_lite import (
-    Box, Capsule, RigidBody, Sphere, World, _gjk_distance, epa, manifold,
-    _q_from_axis_angle,
+    Box, Capsule, HeightFieldShape, RigidBody, Sphere, World, _gjk_distance,
+    epa, manifold, manifolds, _q_from_axis_angle,
 )
 
 
@@ -308,6 +308,110 @@ def test_broadphase_pair_order_is_sorted_by_id():
     assert all(x < y for x, y in keys), keys
     assert keys == sorted(keys), keys
     print(f"  ok: 宽相输出 {len(keys)} 对，按 (id_a, id_b) 升序")
+
+
+# ------------------------------------------------ 高度场（P4-2a 接缝）--
+def _flat_terrain(n=16, h=0.0, height=1.0):
+    """居中、平坦的地形块（n×n 顶点，(n-1)² 格）。"""
+    from world3d.logic.terrain_collision import HeightFieldCollider
+    heights = [[h] * n for _ in range(n)]
+    return HeightFieldCollider.from_extents(heights, width=float(n - 1),
+                                           depth=float(n - 1), height=height)
+
+
+def test_heightfield_shape_rejects_support_function():
+    """非凸体不能有支撑函数：喂给 GJK 等于拿凸包做碰撞。"""
+    shape = HeightFieldShape(_flat_terrain())
+    try:
+        shape.local_support((0.0, -1.0, 0.0))
+    except TypeError as exc:
+        assert '非凸' in str(exc), exc
+    else:
+        raise AssertionError('高度场不该提供支撑函数')
+
+
+def test_heightfield_shape_requires_collider():
+    try:
+        HeightFieldShape(object())
+    except TypeError:
+        pass
+    else:
+        raise AssertionError('应要求 HeightFieldCollider')
+
+
+def test_heightfield_aabb_covers_patch_and_height_range():
+    hf = _flat_terrain(h=0.5, height=2.0)      # y = 0.5*2 = 1.0 的平面
+    body = RigidBody(HeightFieldShape(hf), is_static=True)
+    lo, hi = body.aabb()
+    x0, x1, z0, z1 = hf.bounds
+    assert abs(lo[0] - x0) < 1e-9 and abs(hi[0] - x1) < 1e-9
+    assert abs(lo[2] - z0) < 1e-9 and abs(hi[2] - z1) < 1e-9
+    assert abs(lo[1] - 1.0) < 1e-9 and abs(hi[1] - 1.0) < 1e-9
+
+
+def test_heightfield_box_gets_multiple_contacts():
+    """单接触点撑不住盒底：至少两个，且法线朝上。"""
+    terrain = RigidBody(HeightFieldShape(_flat_terrain()), is_static=True)
+    box = RigidBody(Box((0.5, 0.5, 0.5)), pos=(0.0, 0.45, 0.0))   # 陷 0.05
+    ms = manifolds(box, terrain)
+    assert len(ms) >= 2, f'盒体应得到多个接触点，实际 {len(ms)}'
+    for n, p, d in ms:
+        assert n[1] > 0.9, n
+        assert d > 0.0, d
+
+
+def test_heightfield_sphere_contact_depth():
+    terrain = RigidBody(HeightFieldShape(_flat_terrain()), is_static=True)
+    ball = RigidBody(Sphere(1.0), pos=(0.0, 0.9, 0.0))
+    ms = manifolds(ball, terrain)
+    assert ms, '球心低于半径应接触'
+    n, p, d = ms[0]
+    assert abs(d - 0.1) < 0.02, d
+    assert n[1] > 0.9, n
+
+
+def test_heightfield_off_patch_has_no_contacts():
+    hf = _flat_terrain(n=8)                    # x/z ∈ [-3.5, 3.5]
+    terrain = RigidBody(HeightFieldShape(hf), is_static=True)
+    far = RigidBody(Sphere(0.5), pos=(100.0, 0.2, 100.0))
+    assert manifolds(far, terrain) == [], '地形块外不应有接触（它是一块 patch）'
+
+
+def test_heightfield_sphere_rests():
+    w = World(baumgarte=0.2, slop=0.005)
+    w.add(RigidBody(HeightFieldShape(_flat_terrain()), is_static=True))
+    ball = RigidBody(Sphere(1.0), mass=1.0, pos=(0.0, 3.0, 0.0))
+    w.add(ball)
+    for _ in range(400):
+        w.step(1 / 60.0, iterations=12)
+    assert 0.85 < ball.xf.pos[1] < 1.15, ball.xf.pos
+    assert np.linalg.norm(ball.vel) < 0.5, ball.vel
+
+
+def test_heightfield_box_settles_without_tipping():
+    w = World(baumgarte=0.2, slop=0.005)
+    w.add(RigidBody(HeightFieldShape(_flat_terrain()), is_static=True))
+    box = RigidBody(Box((0.5, 0.5, 0.5)), mass=1.0, pos=(0.0, 3.0, 0.0))
+    w.add(box)
+    for _ in range(600):
+        w.step(1 / 60.0, iterations=12)
+    assert 0.35 < box.xf.pos[1] < 0.75, box.xf.pos
+    q = box.xf.quat
+    assert abs(abs(q[0]) - 1.0) < 0.08, f'盒子立着落地不该翻倒：quat={q}'
+    assert np.linalg.norm(box.vel) < 0.5, box.vel
+
+
+def test_heightfield_step_is_deterministic():
+    def run():
+        w = World(baumgarte=0.2, slop=0.005)
+        w.add(RigidBody(HeightFieldShape(_flat_terrain()), is_static=True))
+        b = RigidBody(Box((0.4, 0.4, 0.4)), mass=1.0, pos=(0.3, 2.5, -0.2))
+        w.add(b)
+        for _ in range(120):
+            w.step(1 / 60.0, iterations=10)
+        return tuple(b.xf.pos), tuple(b.xf.quat)
+
+    assert run() == run(), '带地形的模拟必须逐位可复现'
 
 
 def main() -> int:

@@ -115,6 +115,132 @@ class Capsule(Shape):
 
 
 # --------------------------------------------------------- 变换 / 刚体 --
+class HeightFieldShape(Shape):
+    """地形形状：包一张 ``logic.terrain_collision.HeightFieldCollider``。
+
+    **它不进 GJK/EPA**：GJK 的支撑函数只对**凸**体有定义，高度场不是凸的——
+    把高度场喂进去，GJK 实际解的是"它的凸包"，结果看着像碰上了，其实差得很远。
+    所以 ``local_support`` 直接抛错，接触改走 ``manifold`` 里的专用分支
+    （按支撑点采样 + 地形穿透查询，见 ``_heightfield_contacts``）。
+
+    必须是**静态体**（``RigidBody(..., is_static=True)``）：地形不参与积分。
+    """
+
+    def __init__(self, collider, name='terrain'):
+        from world3d.logic.terrain_collision import HeightFieldCollider
+        if not isinstance(collider, HeightFieldCollider):
+            raise TypeError(
+                f'HeightFieldShape 需要 HeightFieldCollider，收到 {type(collider).__name__}')
+        self.collider = collider
+        self.name = name
+        self.bounds = _hf_bounds(collider)
+
+    def local_support(self, d_local):
+        raise TypeError(
+            'HeightFieldShape 不支持支撑函数（非凸体，GJK/EPA 对其无意义）；'
+            '接触请走 jolt_lite.manifolds()')
+
+    def __repr__(self):
+        return f'HeightFieldShape({self.name}, {self.collider!r})'
+
+
+def _hf_bounds(collider):
+    """地形整块的 ``(min_xyz, max_xyz)``（含高度范围，供宽相用）。"""
+    x0, x1, z0, z1 = collider.bounds
+    lo, hi = collider.height_range()
+    return (np.array([x0, lo, z0]), np.array([x1, hi, z1]))
+
+
+#: 采样支撑点用的 26 个方向。用它而不是 6 个面方向，是因为盒体的**角**在斜面
+#: 接触里往往是最深的那个点，只取面中心会漏掉。
+_SUPPORT_DIRS = [np.array((x, y, z), dtype=float)
+                 for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1)
+                 if (x, y, z) != (0, 0, 0)]
+
+
+def _support_points(body):
+    """刚体在世界空间的一批支撑点（26 方向 + 中心）。"""
+    xf = body.xf
+    pts = [np.asarray(xf.apply(np.zeros(3)), dtype=float)]
+    for d in _SUPPORT_DIRS:
+        dl = d / np.linalg.norm(d)
+        pts.append(np.asarray(xf.apply(body.shape.local_support(dl)), dtype=float))
+    return pts
+
+
+def _heightfield_contacts(hf_body, other, hf_is_a):
+    """地形 vs 任意凸体：生成接触（最多 6 个），朝向契约为 b → a。
+
+    为什么不能统一用"26 方向支撑采样"：角、边中点、面心在平地上的**穿透深度
+    完全相同**，按深度排序 + 距离去重后可能只留下偏心的 4 个点——盒体就会绕着
+    接触点自旋（实测 600 帧后绕竖轴转了 115°）。所以按形状给**规范采样点**：
+
+    * 球 → 直接走 ``HeightFieldCollider.sphere_contact``（精确，含崖面）；
+    * 胶囊 → 沿轴采样若干球（圆润体，逐点球查询足够）；
+    * 盒 → **8 个角**（旋转后），四个底角自然构成稳定的支撑面；
+    * 其他 → 26 方向支撑采样兜底（近似，文档已写明）。
+    """
+    hf = hf_body.shape.collider
+    s = other.shape
+    pos = np.asarray(other.xf.pos, dtype=float)
+    raw = []          # [(depth, normal_up, point)]
+
+    if isinstance(s, Sphere):
+        hit = hf.sphere_contact((pos[0], pos[1], pos[2]), s.radius)
+        if hit is not None:
+            n, depth = hit
+            n = np.asarray(n, dtype=float)
+            raw.append((float(depth), n, pos - n * s.radius))
+    elif isinstance(s, Capsule):
+        axis = _q_rotate(other.xf.quat, np.array([0.0, 1.0, 0.0])) * s.half_height
+        nseg = 4
+        for i in range(nseg + 1):
+            t = -1.0 + 2.0 * i / nseg
+            p = pos + axis * t
+            hit = hf.sphere_contact((p[0], p[1], p[2]), s.radius)
+            if hit is not None:
+                n, depth = hit
+                n = np.asarray(n, dtype=float)
+                raw.append((float(depth), n, p - n * s.radius))
+    elif isinstance(s, Box):
+        hx, hy, hz = s.h
+        corners = np.array([[x, y, z] for x in (-hx, hx)
+                            for y in (-hy, hy) for z in (-hz, hz)])
+        R = _quat_to_matrix(other.xf.quat)
+        for p in (R @ corners.T).T + pos:
+            if not hf.contains(p[0], p[2]):
+                continue
+            pen_v = hf.height_at(p[0], p[2]) - p[1]
+            if pen_v <= 0.0:
+                continue
+            n = np.asarray(hf.normal_at(p[0], p[2]), dtype=float)
+            raw.append((pen_v * max(n[1], 1e-3), n,
+                        np.array([p[0], p[1] + pen_v, p[2]])))
+    else:
+        for p in _support_points(other):
+            if not hf.contains(p[0], p[2]):
+                continue
+            pen_v = hf.height_at(p[0], p[2]) - p[1]
+            if pen_v <= 0.0:
+                continue
+            n = np.asarray(hf.normal_at(p[0], p[2]), dtype=float)
+            raw.append((pen_v * max(n[1], 1e-3), n,
+                        np.array([p[0], p[1] + pen_v, p[2]])))
+
+    if not raw:
+        return []
+    raw.sort(key=lambda t: -t[0])
+    keep_gap = 0.5 * min(hf.tile_x, hf.tile_z)
+    kept = []
+    for depth, n, point in raw:
+        if any(np.linalg.norm(point - k[2]) < keep_gap for k in kept):
+            continue
+        kept.append((depth, n, point))
+        if len(kept) >= 6:
+            break
+    return [((-n if hf_is_a else n), point, depth) for depth, n, point in kept]
+
+
 class Transform:
     __slots__ = ('pos', 'quat')
 
@@ -183,6 +309,11 @@ class RigidBody:
         if isinstance(self.shape, Sphere):
             r = self.shape.radius
             return c - r, c + r
+        if isinstance(self.shape, HeightFieldShape):
+            # 地形是静态锚，必须在单位变换上（见 HeightFieldShape 文档）。
+            # 整块 AABB 直接给出：宽相里它天然与所有上方物体重叠，剪枝交给动态体之间做。
+            lo, hi = self.shape.bounds
+            return lo.copy(), hi.copy()
         # 取局部 8 角变换后的范围
         h = self.shape.h if isinstance(self.shape, Box) else np.array([self.shape.radius] * 3)
         corners = np.array([[x, y, z] for x in (-h[0], h[0])
@@ -497,8 +628,38 @@ def _is_axis_aligned(xf):
     return abs(abs(q[0]) - 1.0) < 1e-6 and np.linalg.norm(q[1:4]) < 1e-6
 
 
+def manifolds(a, b):
+    """接触流形**列表**：``[(normal_b_to_a, point, depth), ...]``（空 = 未碰撞）。
+
+    大多数形体对只产 1 个接触（与旧 ``manifold()`` 完全一致）；高度场是例外——
+    单点撑不住盒体底面，会绕着接触点来回翻，所以按支撑点采样给最多 4 个。
+
+    高度场分支放在**最前**：它是非凸体，绝不能落进后面的 GJK/EPA 兜底
+    （那等于拿它的凸包去做碰撞，看起来能碰、实际差很远）。
+    """
+    if isinstance(a.shape, HeightFieldShape) or isinstance(b.shape, HeightFieldShape):
+        if isinstance(a.shape, HeightFieldShape) and isinstance(b.shape, HeightFieldShape):
+            return []                     # 地形 vs 地形：不做
+        if isinstance(b.shape, HeightFieldShape):
+            return _heightfield_contacts(b, a, hf_is_a=False)
+        return _heightfield_contacts(a, b, hf_is_a=True)
+    m = _manifold_single(a, b)
+    return [] if m is None else [m]
+
+
 def manifold(a, b):
-    """解析接触流形：返回 (normal_b_to_a, point, depth) 或 None（未碰撞）。
+    """返回**最深**的那一个接触（旧签名；高度场对也可能有多个点）。
+
+    要全部接触点请用 ``manifolds()`` —— ``World.step`` 用的就是它。
+    """
+    if isinstance(a.shape, HeightFieldShape) or isinstance(b.shape, HeightFieldShape):
+        ms = manifolds(a, b)
+        return ms[0] if ms else None
+    return _manifold_single(a, b)
+
+
+def _manifold_single(a, b):
+    """解析接触流形（不含高度场分支）：``(normal_b_to_a, point, depth)`` 或 None。
 
     支持：球-球、球-盒（盒取世界 AABB 近似）、盒-盒（AABB 近似）。
     法线方向由 b 指向 a；depth>0 表示穿透。盒的朝向目前假设轴对齐
@@ -574,7 +735,7 @@ def manifold(a, b):
 
 class Contact:
     __slots__ = ('a', 'b', 'point', 'normal', 'depth', 'pn',
-                 'pt', 'tangent', 'friction', 'restitution', 'vn0')
+                 'pt', 'tangent', 'friction', 'restitution', 'vn0', 'k')
 
     def __init__(self, a, b, point, normal, depth):
         self.a = a
@@ -582,6 +743,7 @@ class Contact:
         self.point = np.asarray(point, dtype=float)
         self.normal = np.asarray(normal, dtype=float)  # 由 b 指向 a
         self.depth = float(depth)
+        self.k = 0       # 同一对刚体的第几个接触（warm start 的键序）
         self.pn = 0.0    # 累积法向冲量（warm start）
         self.pt = 0.0    # 累积切向（摩擦）冲量
         self.tangent = None
@@ -619,22 +781,23 @@ class World:
         #    形体对用解析法生成接触以保证求解稳健，把 EPA 推广到所有形体对留待运行时层。
         new_contacts = {}
         for bi, bj in pairs:
-            m = manifold(bi, bj)
-            if m is None:
+            ms = manifolds(bi, bj)
+            if not ms:
                 continue
-            n, point, depth = m
-            key = (bi.id, bj.id)
-            c = Contact(bi, bj, point, n, depth)
-            c.friction = (bi.friction * bj.friction) ** 0.5
-            c.restitution = max(bi.restitution, bj.restitution)
-            ra = point - bi.xf.pos
-            rb = point - bj.xf.pos
-            rv0 = (bi.vel + np.cross(bi.ang_vel, ra)) - (bj.vel + np.cross(bj.ang_vel, rb))
-            c.vn0 = float(np.dot(rv0, n))
-            prev = self._contacts.get(key)
-            if prev is not None:
-                c.pn = prev.pn  # warm start
-            new_contacts[key] = c
+            for k, (n, point, depth) in enumerate(ms):
+                key = (bi.id, bj.id, k)
+                c = Contact(bi, bj, point, n, depth)
+                c.k = k
+                c.friction = (bi.friction * bj.friction) ** 0.5
+                c.restitution = max(bi.restitution, bj.restitution)
+                ra = point - bi.xf.pos
+                rb = point - bj.xf.pos
+                rv0 = (bi.vel + np.cross(bi.ang_vel, ra)) - (bj.vel + np.cross(bj.ang_vel, rb))
+                c.vn0 = float(np.dot(rv0, n))
+                prev = self._contacts.get(key)
+                if prev is not None:
+                    c.pn = prev.pn  # warm start
+                new_contacts[key] = c
         self._contacts = new_contacts
         # 2.5) **岛管理**：按接触关系把刚体并成连通块，逐岛求解。
         #      岛序 = 岛内最小 body id，岛内接触按 (id_a, id_b) 排序 —— 遍历序

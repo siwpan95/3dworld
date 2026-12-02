@@ -162,6 +162,21 @@ class HeightFieldCollider:
         """``y`` 相对可见地表的高度差：> 0 在上方。"""
         return y - self.height_at(x, z)
 
+    def height_range(self):
+        """整块地形的 ``(min_y, max_y)``（已含 ``base_y`` 与 ``height_scale``）。
+
+        供宽相/包围盒用：调用方不该去摸 ``_h`` 这种私有方法。
+        """
+        lo = hi = self._h(0, 0)
+        for r in range(self.rows):
+            for c in range(self.cols):
+                v = self._h(r, c)
+                if v < lo:
+                    lo = v
+                elif v > hi:
+                    hi = v
+        return lo, hi
+
     # ------------------------------------------------------------ 三角形
     def _cell_triangles(self, c: int, r: int):
         """一格的两个三角形，顺序与 ``geometry.heightfield`` 的索引一致。"""
