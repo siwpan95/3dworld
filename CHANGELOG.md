@@ -3,7 +3,7 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-## [Unreleased]
+## [0.10.0] - 2026-12-02
 
 > 叠层/字幕收敛：把"三份 HUD、一份字幕"合并成「一个机制 + 一个纯逻辑核心」。
 > 版本号暂不动（等本轮跨仓改动全部落地后统一发版）。
