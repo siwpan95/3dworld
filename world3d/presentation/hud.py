@@ -7,9 +7,17 @@
 
 绘制约定：调用方负责切到正交投影、关深度测试（``WorldRenderer.begin_ui()``），
 本模块只画文字；所有图元挂在同一个 Batch 上，一次 draw call。
+
+2026-12-02：字幕的「淡入→停留→淡出」曲线从本模块的**有状态分支**改为
+``world3d.logic.overlay`` 的纯函数（``acts_to_cards`` + ``Card.alpha_at``）。
+理由是那段分支有三个隐含状态（当前幕、已停留时长、当前 alpha），只能开窗口
+肉眼验；换到纯函数后可 headless 断言。曲线由线性改用 ``smoothstep``——
+端点不变（0 起、1 满、末 0），中段更自然。
 """
 import pyglet
 from pyglet import text
+
+from world3d.logic.overlay import acts_to_cards
 
 COL_TITLE = (255, 255, 255, 255)
 COL_SUBTITLE = (196, 208, 226, 255)
@@ -35,6 +43,9 @@ class Hud:
 
     def __init__(self, acts=(), help_text=''):
         self.acts = list(acts)
+        # 幕表 -> 卡片组（纯逻辑，可在无窗口环境断言；见 logic/overlay.py）
+        self._cards = acts_to_cards(self.acts, fade_in=FADE_IN, hold=HOLD,
+                                    fade_out=FADE_OUT)
         self.batch = pyglet.graphics.Batch()
         self.lbl_title = text.Label('', font_size=26, weight='bold',
                                     x=0, y=0, anchor_x='center', anchor_y='center',
@@ -79,16 +90,9 @@ class Hud:
             self._subtitle = self.acts[idx][2] if len(self.acts[idx]) > 2 else ''
             self.lbl_title.text = self._title
             self.lbl_subtitle.text = self._subtitle
-        since = playhead - self.acts[idx][0]
-        if since < FADE_IN:
-            a = since / FADE_IN
-        elif since < FADE_IN + HOLD:
-            a = 1.0
-        elif since < FADE_IN + HOLD + FADE_OUT:
-            a = 1.0 - (since - FADE_IN - HOLD) / FADE_OUT
-        else:
-            a = 0.0
-        self._alpha = max(0.0, min(1.0, a)) * 255.0
+        group = self._cards[idx] if idx < len(self._cards) else []
+        alpha = group[0].alpha_at(playhead) if group else 0.0
+        self._alpha = alpha * 255.0
         self.lbl_title.color = _with_alpha(COL_TITLE, self._alpha)
         self.lbl_subtitle.color = _with_alpha(COL_SUBTITLE, self._alpha * 0.95)
         self.lbl_title.visible = self.lbl_subtitle.visible = self._alpha > 1.0

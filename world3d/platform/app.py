@@ -66,7 +66,6 @@ if PROJECT_ROOT not in sys.path:
 
 DOCS_DIR = os.environ.get('WORLD3D_DOCS_DIR') or os.path.join(PROJECT_ROOT, 'docs')
 
-from pyglet import text                                        # noqa: E402
 from pyglet.gl import (GL_BLEND, GL_DEPTH_TEST,                 # noqa: E402
                        GL_ONE_MINUS_SRC_ALPHA, GL_RGBA, GL_SRC_ALPHA,
                        GL_TRIANGLES, GL_UNSIGNED_BYTE, glBlendFunc,
@@ -76,6 +75,10 @@ from pyglet.math import Mat4                                   # noqa: E402
 COL_TITLE = (245, 247, 250, 255)
 COL_STATUS = (200, 210, 225, 255)
 COL_HELP = (168, 176, 190, 255)
+
+# HUD 实现已合并到 engine/hud.py（本模块原先内联一份缺 set_perf / CJK 字体解析的
+# 副本，与 engine.app 用的那份各自演化）。保留同名导入，旧 demo 无需改动。
+from world3d.engine.hud import Hud                             # noqa: E402
 
 
 # --------------------------------------------------------------- 命令行 --
@@ -160,61 +163,8 @@ def capture(window, path):
 
 
 # ------------------------------------------------------------------ HUD --
-class Hud:
-    """屏幕空间信息层：标题/帮助（顶部）与状态（右上）。
-
-    顶部与底部各铺一条**半透明暗底**：亮背景 demo（水面、雪地地形）里
-    纯文字会被背景吃掉——实测 water_waves 的帮助行就糊在水面上看不清。
-    底条先加入 Batch，因此总在文字之下。
-    """
-
-    BAR_H = 30
-    BAR_COLOR = (8, 10, 14, 96)
-
-    def __init__(self, title='', help_text=''):
-        from pyglet import shapes
-        from world3d.engine.fonts import resolve_cjk_font
-        font_kw = {}
-        _cjk = resolve_cjk_font()             # 显式 CJK 字体（跨平台兜底；见 engine/fonts.py）
-        if _cjk:
-            font_kw['font_name'] = _cjk
-        self.batch = pyglet.graphics.Batch()
-        self.bar_top = shapes.Rectangle(0, 0, 10, self.BAR_H, color=self.BAR_COLOR,
-                                        batch=self.batch)
-        self.bar_bottom = shapes.Rectangle(0, 0, 10, self.BAR_H, color=self.BAR_COLOR,
-                                           batch=self.batch)
-        self.title = text.Label(title, font_size=15, weight='bold', **font_kw,
-                                x=14, y=0, anchor_x='left', anchor_y='center',
-                                color=COL_TITLE, batch=self.batch)
-        self.status = text.Label('', font_size=12, **font_kw,
-                                 x=0, y=0, anchor_x='right', anchor_y='center',
-                                 color=COL_STATUS, batch=self.batch)
-        self.help = text.Label(help_text, font_size=12, **font_kw,
-                               x=14, y=0, anchor_x='left', anchor_y='center',
-                               color=COL_HELP, batch=self.batch)
-        self.visible = True
-
-    def layout(self, width, height):
-        # shapes.Rectangle.position 只接受 (x, y)（与 text.Label 的三元组不同）
-        self._width = width
-        self.bar_top.position = (0, height - self.BAR_H)
-        self.bar_top.width, self.bar_top.height = width, self.BAR_H
-        self.bar_bottom.position = (0, 0)
-        self.bar_bottom.width, self.bar_bottom.height = width, self.BAR_H
-        self.title.position = (14, height - 22, 0)
-        self.status.position = (width - 14, height - 22, 0)
-        self.help.position = (14, 16, 0)
-
-    def set_status(self, text):
-        self.status.text = text
-        # 窄窗口下标题会和状态行撞在一起（实测 --size 1000x700 就糊成一团）。
-        # 撞车时让标题让位——窗口标题栏里还有一份，信息不丢。
-        self.title.visible = (self.title.content_width + self.status.content_width
-                              <= getattr(self, '_width', 9999) - 40)
-
-    def draw(self):
-        if self.visible:
-            self.batch.draw()
+# 类定义已迁至 world3d/engine/hud.py（唯一定义处）。此处只保留说明，避免有人
+# 照旧在这里加第二个副本——2026-12-02 合并前正是两份各改各的。
 
 
 # ---------------------------------------------------------- 全屏四边形 --

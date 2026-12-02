@@ -54,7 +54,8 @@ world3d/              **唯一的顶层包**（P2-4 收口；发行名 3dworld /
                       install 之后 `import engine.csm` 与 `import world3d.engine.csm`
                       拿到**同一个模块对象**；本模块是过渡件，外界迁完即删
   _cordis_locate.py   cordis 定位：先试已安装的，再退回 vendored `vendor/cordis/src`
-  platform/           **平台层骨架**（P2-1）：窗口 / DPI / 命令行 / HUD / 截图 / 主循环
+  platform/           **平台层骨架**（P2-1）：窗口 / DPI / 命令行 / 截图 / 主循环
+                       （HUD 已统一到 engine/hud.py，本层只转发同名符号）
     app.py            DemoApp · run · orbit_camera_input …（演示程序的统一骨架；
                       演示本体在独立仓 3dworld-demos，本模块是其接入面）
   core/               核心层：窗口 / 渲染 / 几何 / 资源（**允许** pyglet.gl）
@@ -70,6 +71,10 @@ world3d/              **唯一的顶层包**（P2-4 收口；发行名 3dworld /
     kkrieger.py        kkrieger 的 150s 六幕编排（相机脚本 + 场景动画）
     camera.py          轨道相机状态机 + 手写 look-at 矩阵
     playback.py        播放控制器：播放/暂停/循环/倍速/seek
+    overlay.py         屏幕叠层纯逻辑：槽位常量（Z_BAR/Z_TEXT/Z_CARD_BG/Z_CARD_TEXT）
+                       + `Card`（限时卡片，smoothstep 淡入淡出）+ `OverlayTimeline`
+                       + `acts_to_cards`（幕表→卡片组）。**零 import、可 headless 断言**——
+                       字幕曲线原先写在 presentation/hud.py 的有状态分支里，只能开窗口肉眼验
     skeleton.py        节点级层级动画（转台→大臂→小臂→夹爪）
     terrain.py         程序化地形：值噪声 fBm 高程场 + 分层烘焙色 + 逐行网格发射
     noise.py           噪声库（纯标准库标量）：value/perlin/simplex/worley/fBm + **3D（perlin3/fbm3）**
@@ -106,7 +111,7 @@ world3d/              **唯一的顶层包**（P2-4 收口；发行名 3dworld /
   presentation/        表现层：装配窗口事件 → 逻辑层 → 渲染
     app.py             WorldApp：48s 演出装配（双相机模式 + 夹持混合）
     kkrieger_app.py    KKApp：150s 漫游装配 + 跳帧截图 + 音频同步
-    hud.py             幕字幕（淡入/停留/淡出）+ 状态行
+    hud.py             幕字幕（淡入/停留/淡出）+ 状态行（曲线来自 logic/overlay.py）
     timeline_ui.py     底部时间轴面板（播放/循环/拖动/幕标记）
     film.py            声明式成片剪辑 film.html（录制计划→顺序轨道 + overrides，零 GL）
   games/               玩法内核层：games/<名>/kernel.py，9 个 Cordis 内核

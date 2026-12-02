@@ -3,6 +3,49 @@
 本项目采用 CalVer（`YYYY.MM.DD`），与既有 tag `v2026.10.09` 一脉相承。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [Unreleased]
+
+> 叠层/字幕收敛：把"三份 HUD、一份字幕"合并成「一个机制 + 一个纯逻辑核心」。
+> 版本号暂不动（等本轮跨仓改动全部落地后统一发版）。
+
+### Added
+
+- **`logic/overlay.py`**（零 import、可 headless 断言）：
+  - 槽位常量 `Z_BAR` / `Z_TEXT` / `Z_CARD_BG` / `Z_CARD_TEXT`——供 `engine/hud.py`
+    与 `presentation/hud.py` 共用一套编号，不再各写魔数。
+  - `Card`：限时叠层（起止时刻 + `fade_in`/`fade_out` + `order`），`alpha_at(t)`
+    走 `smoothstep`，端点严格为 0；越界区间与负淡入直接 `ValueError`。
+  - `OverlayTimeline`：`sorted_active(t)` 按 `(order, 加入序)` 排——绘制顺序不再
+    依赖"谁先被 add 进 Batch"这种插入序副作用。
+  - `acts_to_cards(acts, ...)`：幕表 `[(t, 标题[, 副标题])]` → 每幕一组卡片。
+
+### Changed
+
+- **`presentation/hud.py`** 的字幕曲线改由 `acts_to_cards` + `Card.alpha_at` 计算，
+  删掉原先手写的三段分支（`since < FADE_IN / < FADE_IN+HOLD / ...`）与
+  `_act_idx`/`_alpha` 之间的隐式状态。**行为变化**：曲线由线性改为 `smoothstep`
+  （端点不变：0 起、1 满、末 0；中段更自然）。
+- **HUD 单一定义**：`platform/app.py` 里内联的那份 `Hud` 删除，改为
+  `from world3d.engine.hud import Hud`。两份副本此前各自演化——一份有
+  `set_perf` 缺 CJK 字体解析，一份反之。`test_overlay.test_hud_has_single_definition`
+  用 `is` 钉住，防止再复制一份。
+- `engine/hud.py`：补 CJK 字体解析、`set_perf`、窄窗口标题让位，并用显式
+  `Group(order=...)` 固定底条/文字/性能面板的层次（原实现靠"底条先入 Batch"
+  保证文字在上，调个构造顺序就会被盖住且不报错）。新增 `set_opacity()`。
+
+### Removed
+
+- 未新增 `engine/overlay.py`：起草时写过一版通用 `SubtitleOverlay`，发现
+  `presentation/hud.py` 已经在做同一件事（幕字幕淡入淡出），于是删掉新写的，
+  改为让既有实现吃掉共享逻辑——避免造第四份叠层实现。
+
+### Tests
+
+- 新增 `tests/test_overlay.py`（16 项，已接入 `scripts/run_all_tests.py`）：
+  卡片曲线端点/单调性、时间轴排序、幕表转换、HUD 单一定义、以及真开 GL 窗口
+  画一帧的冒烟（无 GL 时打 SKIP）。
+- 全量回归：**67/67 模块通过，779 项用例**。
+
 ## [0.9.13] - 2026-11-25
 
 ### Added
