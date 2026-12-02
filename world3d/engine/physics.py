@@ -116,6 +116,18 @@ class PhysicsWorld:
         self._hash = SpatialHash(cell)
         self._hash_dirty = True
         self.contacts = 0
+        # 可选地形碰撞面（logic/terrain_collision.HeightFieldCollider）。
+        # 默认 None：不改变既有行为——所有既有 demo 的落脚点不会因为这次改动而变。
+        self.heightfield = None
+
+    def attach_heightfield(self, collider):
+        """挂一张高度图当"地面"（可选）。传 None 摘掉。
+
+        与静态 AABB 是**叠加**关系：静态体优先体现在水平解算上，
+        高度场负责垂直贴地与沿坡滑动（见 ``_resolve_heightfield``）。
+        """
+        self.heightfield = collider
+        return self
 
     # ---- 构建 ----
     def add_static(self, aabb, name='static', friction=1.0):
@@ -182,7 +194,47 @@ class PhysicsWorld:
                 if axis == 1 and normal > 0.0:      # 从上方落到静态体上
                     body.on_ground = True
         body.position = box.center
+        self._resolve_heightfield(body)
         return body
+
+    def _resolve_heightfield(self, body):
+        """把盒体底面推回地形之上，并消掉速度里"扎进地表"的分量。
+
+        采底面**三×三**采样（四角 + 四边中点 + 中心）取最深的穿入点：
+        只查中心点会让盒子在斜坡上半个身子陷进去。
+
+        推的方向取**竖直向上**（``+Y``）而不是沿法线：盒体是轴对齐的，
+        沿法线推会让包围盒与位置脱节（``position`` 与 ``aabb`` 不一致）；
+        坡度的影响改由"消掉法向速度分量"体现——即沿坡滑动。
+        """
+        hf = self.heightfield
+        if hf is None:
+            return
+        x, y, z = body.position
+        hx, hy, hz = body.half
+        bottom = y - hy
+        worst = 0.0
+        normal = (0.0, 1.0, 0.0)
+        for dx in (-hx, 0.0, hx):
+            for dz in (-hz, 0.0, hz):
+                px, pz = x + dx, z + dz
+                if not hf.contains(px, pz):
+                    continue
+                pen = hf.height_at(px, pz) - bottom
+                if pen > worst:
+                    worst = pen
+                    normal = hf.normal_at(px, pz)
+        if worst <= 0.0:
+            return
+        body.position = (x, y + worst, z)
+        vx, vy, vz = body.velocity
+        vn = vx * normal[0] + vy * normal[1] + vz * normal[2]
+        if vn < 0.0:                      # 去掉朝地表内部的分量，保留切向
+            body.velocity = (vx - vn * normal[0],
+                             vy - vn * normal[1],
+                             vz - vn * normal[2])
+        body.on_ground = True
+        self.contacts += 1
 
     # ---- 查询 ----
     def raycast(self, origin, direction, max_t=1e9):
@@ -199,9 +251,21 @@ class PhysicsWorld:
         return (best, hit) if hit is not None else None
 
     def ground_height(self, x, z, from_y=100.0):
-        """在 (x,z) 处向下探测地面高度（角色贴地/相机净空检查用）。"""
+        """在 (x,z) 处向下探测地面高度（角色贴地/相机净空检查用）。
+
+        静态 AABB 与高度场都参与，取 ``from_y`` 之下**最高**的那个面——
+        平台搭在地形上时，人应该站在平台上而不是穿到地形上。
+        """
+        best = None
         res = self.raycast((x, from_y, z), (0.0, -1.0, 0.0))
-        return (from_y - res[0]) if res else None
+        if res:
+            best = from_y - res[0]
+        hf = self.heightfield
+        if hf is not None and hf.contains(x, z):
+            h = hf.height_at(x, z)
+            if h <= from_y and (best is None or h > best):
+                best = h
+        return best
 
     def __repr__(self):
         return f'PhysicsWorld(statics={len(self.statics)}, bodies={len(self.bodies)})'

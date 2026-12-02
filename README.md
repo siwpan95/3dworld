@@ -81,6 +81,10 @@ world3d/              **唯一的顶层包**（P2-4 收口；发行名 3dworld /
                        用于「没有 GPU 也要出可断言像素」——CI 上 GL 用例是跳过，
                        这条路径是唯一能在那里产出图像的。**不是渲染后端**，
                        边界见 docs/P4-1_软件渲染夹具路径_设计.md
+    terrain_collision.py  **地形碰撞（P4-2a）**：`HeightFieldCollider` —— 高度图 → 碰撞面。
+                       与 `geometry.heightfield` 的可见网格**逐点一致**（居中、反对角线切分、
+                       分段平面而非双线性），球接触查 2×2 格内全部三角形（崖边不漏碰），
+                       射线走 2D DDA + Möller–Trumbore。纯标准库
     terrain.py         程序化地形：值噪声 fBm 高程场 + 分层烘焙色 + 逐行网格发射
     noise.py           噪声库（纯标准库标量）：value/perlin/simplex/worley/fBm + **3D（perlin3/fbm3）**
     noise_vec.py       同一套噪声的 **numpy 向量化版**（与标量版逐位一致，由 test_noise 钉住）；
