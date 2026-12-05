@@ -1,0 +1,12 @@
+# 知识资产声明 —— 3dworld 仓（S4 批量起草 2026-12-06；role/资产为机器草稿，待核）
+schema: pkm/entry/v0
+repo: 3dworld
+role: [![PyPI](https://img.shields.io/pypi/v/3dworld)](https://pyp
+owner: SIWPAN
+assets:
+  - path: docs/引擎源码架构调研/**
+    kind: record
+    freshness: never
+    expires: never
+knowledge:
+  toolkit: none
