@@ -1,7 +1,7 @@
 # 知识资产声明 —— 3dworld 仓（S4 批量起草 2026-12-06；role/资产为机器草稿，待核）
 schema: pkm/entry/v0
 repo: 3dworld
-role: [![PyPI](https://img.shields.io/pypi/v/3dworld)](https://pyp
+role: 3D 物理沙盒游戏（Python + 自研引擎）：可探索的方块世界与机关装置
 owner: SIWPAN
 assets:
   - path: docs/引擎源码架构调研/**
